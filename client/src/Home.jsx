@@ -86,14 +86,17 @@ function Home({ user }) {
   if (!loggedIn) {
     return (
       <main className="feed">
-        <div className="fd-welcome">
-          <h1>Kumusta! Welcome to TALAVYN</h1>
-          <p>The forum for our school's students and teachers. Log in to read and share posts.</p>
-          <div className="fd-actions">
-            <Link to="/login" className="btn">Log In</Link>
-            <Link to="/signup" className="btn outline">Sign Up</Link>
+        <Link to="/posts/new"  className="fd-compose">
+          Ano'ng gusto mong i-share? Write a post...
+        </Link>
+          <div className="fd-welcome">
+            <h1>Kumusta! Welcome to TALAVYN</h1>
+            <p>The forum for our school's students and teachers. Log in to read and share posts.</p>
+            <div className="fd-actions">
+              <Link to="/login" className="btn">Log In</Link>
+              <Link to="/signup" className="btn outline">Sign Up</Link>
+            </div>
           </div>
-        </div>
       </main>
     );
   }

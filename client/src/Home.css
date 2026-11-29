@@ -157,3 +157,15 @@
 }
 
 .fd-post h2 a:hover { color: var(--accent); }
+
+/* The "share something" bar at the top of the feed */
+.fd-compose {
+  display: block;
+  margin-bottom: 12px;
+  padding: 12px 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text-muted);
+}
+.fd-compose:hover { border-color: var(--accent); color: var(--text); }
