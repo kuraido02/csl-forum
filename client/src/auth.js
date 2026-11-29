@@ -186,3 +186,16 @@ export async function getPost(id) {
   const data = await request(`/posts/${id}`);
   return data.post;
 }
+
+// Creates a post. It must be a multipart form (FormData), even with no image.
+// No Content-Type header here: the browser adds it, with the boundary.
+export async function createPost(fields, imageFile) {
+  const formData = new FormData();
+  formData.append("title", fields.title);
+  formData.append("organizationId", fields.organizationId);
+  if (fields.body) formData.append("body", fields.body);
+  if (fields.linkUrl) formData.append("linkUrl", fields.linkUrl);
+  if (imageFile) formData.append("image", imageFile); // the field name must be "image"
+  const data = await request("/posts", { method: "POST", body: formData });
+  return data.post; // status is "pending"
+}

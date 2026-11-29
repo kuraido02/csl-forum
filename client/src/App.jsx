@@ -14,6 +14,7 @@ import SchoolVerification from "./SchoolVerification";
 import Settings from "./Settings";
 import AdminVerifications from "./AdminVerifications";
 import PostPage from "./PostPage";
+import NewPost from "./NewPost";
 
 function App() {
   // "user" is the logged-in user, or null if nobody is logged in.
@@ -52,6 +53,7 @@ function App() {
         <Route path="/settings" element={user ? <Settings user={user} setUser={setUser} /> : <Navigate to="/login" />} />
 
         <Route path="/posts/:id" element={user ? <PostPage /> : <Navigate to="/login" />} />
+        <Route path="/posts/new" element={user ? <NewPost user={user} /> : <Navigate to="/login" />} />
 
         <Route path="/admin/verifications" element={user && isAdmin(user) ? <AdminVerifications /> : <Navigate to="/" />} />
       </Routes>
