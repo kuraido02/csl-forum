@@ -64,6 +64,7 @@ function Navbar({ user, setUser }) {
               {menuOpen && (
                 <div className="tv-dropdown" onClick={() => setMenuOpen(false)}>
                   <Link to="/profile">My Profile</Link>
+                  <Link to="/my-posts">My Posts</Link>
                   <Link to="/edit-profile">Edit Profile</Link>
                   <Link to="/school">School Verification</Link>
                   {isAdmin(user) && <Link to="/admin/verifications">Verification requests</Link>}

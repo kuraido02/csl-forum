@@ -199,3 +199,30 @@ export async function createPost(fields, imageFile) {
   const data = await request("/posts", { method: "POST", body: formData });
   return data.post; // status is "pending"
 }
+
+// The logged-in user's own posts, newest first, including pending and rejected ones.
+// status = "pending", "approved", "rejected", or "" for all.
+export async function getMyPosts(status = "", page = 1) {
+  const params = new URLSearchParams({ page });
+  if (status) params.set("status", status);
+  return request("/posts/mine?" + params.toString());
+}
+
+// Edits a post (author only). Send only what changed.
+// changes = { title?, organizationId?, body?, linkUrl? }. An empty "" clears body or linkUrl.
+// The post goes back to "pending".
+export async function updatePost(id, changes, imageFile, removeImage) {
+  const formData = new FormData();
+  for (const [key, value] of Object.entries(changes)) {
+    formData.append(key, value);
+  }
+  if (imageFile) formData.append("image", imageFile);               // a new image wins
+  else if (removeImage) formData.append("removeImage", "true");     // remove the current one
+  const data = await request(`/posts/${id}`, { method: "PATCH", body: formData });
+  return data.post;
+}
+
+// Deletes your own post. The server answers 204 (no body).
+export async function deletePost(id) {
+  await request(`/posts/${id}`, { method: "DELETE" });
+}

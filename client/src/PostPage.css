@@ -66,3 +66,8 @@
   color: #d64545;
   font-size: 14px;
 }
+
+.pp-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.pp-actions .btn { display: inline-block; text-align: center; }
+.pp-author-actions small { display: block; margin-top: 8px; color: var(--text-muted); }
+.pp-author-actions p { margin-bottom: 8px; }

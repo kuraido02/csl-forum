@@ -1,11 +1,16 @@
 import "./PostPage.css";
 import { useState, useEffect } from "react";
-import { Link, useParams } from "react-router-dom";
-import { getPost, fileUrl } from "./auth";
 import { Author, domainOf } from "./PostParts";
+import { Link, useParams, useNavigate } from "react-router-dom";
+import { getPost, deletePost, fileUrl } from "./auth";
 
-function PostPage() {
+function PostPage({ user }) {
   const { id } = useParams(); // the :id from the address /posts/:id
+
+  const navigate = useNavigate();
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [actionError, setActionError] = useState("");
 
   const [post, setPost] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -31,6 +36,18 @@ function PostPage() {
 
     return () => { cancelled = true; };
   }, [id]);
+
+  async function handleDelete() {
+    setDeleting(true);
+    setActionError("");
+    try {
+      await deletePost(id);
+      navigate("/my-posts");
+    } catch (err) {
+      setActionError(err.message);
+      setDeleting(false);
+    }
+  }
 
   if (loading) return <p className="pp-state">Loading...</p>;
 
@@ -61,6 +78,7 @@ function PostPage() {
   const image = fileUrl(post.imageUrl);
   const date = new Date(post.publishedAt || post.createdAt).toLocaleDateString();
   const review = post.review; // only the author and moderators get this
+  const isAuthor = Boolean(user) && post.author?.id === user.id;
 
   return (
     <main className="pp">
@@ -105,6 +123,40 @@ function PostPage() {
           </a>
         )}
       </article>
+
+      {isAuthor && (
+        <div className="pp-card pp-author-actions">
+          {!confirmDelete ? (
+            <>
+              <div className="pp-actions">
+                <Link to={"/posts/" + post.id + "/edit"} className="btn">
+                  {post.status === "rejected" ? "Edit and resubmit" : "Edit"}
+                </Link>
+                <button type="button" className="btn outline" onClick={() => setConfirmDelete(true)}>
+                  Delete
+                </button>
+              </div>
+              {post.status === "approved" && (
+                <small>Editing sends this post back to review, and it leaves the homepage until it is approved again.</small>
+              )}
+            </>
+          ) : (
+            <>
+              <p>Delete this post? This cannot be undone.</p>
+              <div className="pp-actions">
+                <button type="button" className="btn danger" disabled={deleting} onClick={handleDelete}>
+                  {deleting ? "Deleting..." : "Yes, delete"}
+                </button>
+                <button type="button" className="btn outline" disabled={deleting}
+                  onClick={() => setConfirmDelete(false)}>
+                  Cancel
+                </button>
+              </div>
+            </>
+          )}
+          {actionError && <p className="error">{actionError}</p>}
+        </div>
+      )}
 
       {/* The moderator's latest decision */}
       {review && (review.note || post.status === "rejected") && (
