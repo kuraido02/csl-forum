@@ -26,7 +26,7 @@ export function Author({ author }) {
       <span className="fd-avatar">
         {avatar ? <img src={avatar} alt="" /> : who[0].toUpperCase()}
       </span>
-      <span className="fd-name">{who}</span>
+      <Link className="fd-name" to={"/u/" + author.username}>{who}</Link>
 
       <span className="fd-hover">
         <strong>{who}</strong>

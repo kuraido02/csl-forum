@@ -288,3 +288,9 @@ export async function removeModerator(departmentId, office) {
     method: "DELETE",
   });
 }
+
+// The public profile of any user (no login needed). 404 if the user doesn't exist.
+export async function getUser(username) {
+  const data = await request(`/users/${encodeURIComponent(username)}`);
+  return data.user;
+}

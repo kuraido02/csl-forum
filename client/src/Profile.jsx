@@ -4,7 +4,9 @@ import { Link } from "react-router-dom";
 import { getUserPosts } from "./auth";
 import { PostCard } from "./PostParts";
 
-function Profile({ user }) {
+// user = the person shown. isMe = it is the logged-in person's own profile.
+// loggedIn = the viewer is logged in (the Posts tab needs a login).
+function Profile({ user, isMe = true, loggedIn = true }) {
   const [tab, setTab] = useState("posts");
 
   // The Posts tab: the list, the page, and the loading state.
@@ -21,7 +23,7 @@ function Profile({ user }) {
 
   // Loads the posts when the Posts tab is open, and again when the page changes.
   useEffect(() => {
-    if (tab !== "posts") return; // the Comments tab has nothing to load yet
+    if (tab !== "posts" || !loggedIn) return; // nothing to load
 
     let cancelled = false; // stops an old answer from replacing a newer one
     setLoading(true);
@@ -33,7 +35,7 @@ function Profile({ user }) {
       .finally(() => { if (!cancelled) setLoading(false); });
 
     return () => { cancelled = true; };
-  }, [tab, user.username, page]);
+  }, [tab, user.username, page, loggedIn]);
 
   function goToPage(p) {
     setPage(p);
@@ -65,7 +67,7 @@ function Profile({ user }) {
             </p>
           </div>
 
-          <Link to="/edit-profile" className="btn outline">Edit profile</Link>
+          {isMe && <Link to="/edit-profile" className="btn outline">Edit profile</Link>}
         </div>
 
         <p>{profile.bio || "No bio yet."}</p>
@@ -79,14 +81,20 @@ function Profile({ user }) {
       <div className="profile-card">
         <div className="tabs">
           <button className={tab === "posts" ? "active" : ""} onClick={() => setTab("posts")}>
-            Posts{data.total > 0 ? " (" + data.total + ")" : ""}
+            Posts{loggedIn && data.total > 0 ? " (" + data.total + ")" : ""}
           </button>
           <button className={tab === "comments" ? "active" : ""} onClick={() => setTab("comments")}>
             Comments
           </button>
         </div>
 
-        {tab === "posts" && (
+        {tab === "posts" && !loggedIn && (
+          <p className="empty">
+            <Link to="/login">Log in</Link> to see {name}'s posts.
+          </p>
+        )}
+
+        {tab === "posts" && loggedIn && (
           <div className="profile-posts">
             {error && <p className="error">{error}</p>}
             {loading && <p className="fd-empty">Loading...</p>}

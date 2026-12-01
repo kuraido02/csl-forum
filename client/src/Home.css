@@ -169,3 +169,5 @@
   color: var(--text-muted);
 }
 .fd-compose:hover { border-color: var(--accent); color: var(--text); }
+
+a.fd-name:hover { text-decoration: underline; }
