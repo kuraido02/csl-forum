@@ -1,41 +1,8 @@
 import "./Home.css";
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
-import { getPosts, getOrganizations, fileUrl } from "./auth";
-import { Author, domainOf } from "./PostParts";
-
-
-function PostCard({ post }) {
-  const image = fileUrl(post.imageUrl);
-  const when = new Date(post.publishedAt || post.createdAt).toLocaleDateString();
-
-  return (
-    <article className="fd-post">
-      <div className="fd-meta">
-        <Author author={post.author} />
-        <span>•</span>
-        <span>{when}</span>
-        <span className="fd-pill">{post.organization.code}</span>
-      </div>
-
-      <h2><Link to={"/posts/" + post.id}>{post.title}</Link></h2>
-
-      {post.excerpt && (
-        <p className="fd-excerpt">
-          {post.excerpt}{post.excerpt.length >= 300 ? "…" : ""}
-        </p>
-      )}
-
-      {image && <img className="fd-image" src={image} alt="" />}
-
-      {post.linkUrl && (
-        <a className="fd-link" href={post.linkUrl} target="_blank" rel="noopener noreferrer">
-          🔗 {domainOf(post.linkUrl)}
-        </a>
-      )}
-    </article>
-  );
-}
+import { getPosts, getOrganizations } from "./auth";
+import { PostCard } from "./PostParts";
 
 function Home({ user }) {
   const loggedIn = Boolean(user);

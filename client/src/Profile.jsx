@@ -1,15 +1,46 @@
 import "./Profile.css";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
+import { getUserPosts } from "./auth";
+import { PostCard } from "./PostParts";
 
 function Profile({ user }) {
   const [tab, setTab] = useState("posts");
+
+  // The Posts tab: the list, the page, and the loading state.
+  const [page, setPage] = useState(1);
+  const [data, setData] = useState({ items: [], total: 0, pageSize: 20 });
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   // The contract puts display name, bio, avatar and course inside user.profile.
   const profile = user.profile || {};
   const name = profile.displayName || user.username;
   const joined = new Date(user.createdAt).toLocaleDateString();
   const roleLabel = { admin: "Admin", teacher: "Teacher", student: "Student" }[user.role] || "Student";
+
+  // Loads the posts when the Posts tab is open, and again when the page changes.
+  useEffect(() => {
+    if (tab !== "posts") return; // the Comments tab has nothing to load yet
+
+    let cancelled = false; // stops an old answer from replacing a newer one
+    setLoading(true);
+    setError("");
+
+    getUserPosts(user.username, page)
+      .then((result) => { if (!cancelled) setData(result); })
+      .catch((err) => { if (!cancelled) setError(err.message); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+
+    return () => { cancelled = true; };
+  }, [tab, user.username, page]);
+
+  function goToPage(p) {
+    setPage(p);
+    window.scrollTo({ top: 0 });
+  }
+
+  const pages = Math.max(1, Math.ceil(data.total / data.pageSize));
 
   return (
     <main className="profile-page">
@@ -47,10 +78,40 @@ function Profile({ user }) {
 
       <div className="profile-card">
         <div className="tabs">
-          <button className={tab === "posts" ? "active" : ""} onClick={() => setTab("posts")}>Posts</button>
-          <button className={tab === "comments" ? "active" : ""} onClick={() => setTab("comments")}>Comments</button>
+          <button className={tab === "posts" ? "active" : ""} onClick={() => setTab("posts")}>
+            Posts{data.total > 0 ? " (" + data.total + ")" : ""}
+          </button>
+          <button className={tab === "comments" ? "active" : ""} onClick={() => setTab("comments")}>
+            Comments
+          </button>
         </div>
-        <p className="empty">No {tab} yet.</p>
+
+        {tab === "posts" && (
+          <div className="profile-posts">
+            {error && <p className="error">{error}</p>}
+            {loading && <p className="fd-empty">Loading...</p>}
+
+            {!loading && !error && data.items.length === 0 && (
+              <p className="fd-empty">Wala pang posts dito.</p>
+            )}
+
+            {!loading && data.items.map((post) => (
+              <PostCard key={post.id} post={post} />
+            ))}
+
+            {!loading && data.total > data.pageSize && (
+              <div className="fd-pager">
+                <button className="btn outline" disabled={page <= 1}
+                  onClick={() => goToPage(page - 1)}>Previous</button>
+                <span>Page {page} of {pages}</span>
+                <button className="btn outline" disabled={page >= pages}
+                  onClick={() => goToPage(page + 1)}>Next</button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {tab === "comments" && <p className="empty">No comments yet.</p>}
       </div>
     </main>
   );

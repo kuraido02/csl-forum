@@ -1,4 +1,5 @@
-import "./Home.css"; // the .fd-* styles for the author card live here
+import "./Home.css"; // the .fd-* styles live here
+import { Link } from "react-router-dom";
 import { fileUrl } from "./auth";
 
 // "https://www.youtube.com/watch?v=1" -> "youtube.com"
@@ -35,5 +36,38 @@ export function Author({ author }) {
         {author.yearLevel && <span>Year {author.yearLevel}</span>}
       </span>
     </span>
+  );
+}
+
+// One post in a list (the feed and the profile's Posts tab).
+export function PostCard({ post }) {
+  const image = fileUrl(post.imageUrl);
+  const when = new Date(post.publishedAt || post.createdAt).toLocaleDateString();
+
+  return (
+    <article className="fd-post">
+      <div className="fd-meta">
+        <Author author={post.author} />
+        <span>•</span>
+        <span>{when}</span>
+        <span className="fd-pill">{post.organization.code}</span>
+      </div>
+
+      <h2><Link to={"/posts/" + post.id}>{post.title}</Link></h2>
+
+      {post.excerpt && (
+        <p className="fd-excerpt">
+          {post.excerpt}{post.excerpt.length >= 300 ? "…" : ""}
+        </p>
+      )}
+
+      {image && <img className="fd-image" src={image} alt="" />}
+
+      {post.linkUrl && (
+        <a className="fd-link" href={post.linkUrl} target="_blank" rel="noopener noreferrer">
+          🔗 {domainOf(post.linkUrl)}
+        </a>
+      )}
+    </article>
   );
 }

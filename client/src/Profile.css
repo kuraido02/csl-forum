@@ -152,3 +152,15 @@ form.profile-card {
   color: #3a9d5d;
   font-size: 14px;
 }
+
+/* Post cards inside the profile card: a softer background so the borders don't double up */
+.profile-posts .fd-post { background: var(--bg); }
+.profile-posts .fd-post h2 { font-size: 18px; margin: 8px 0 6px; }
+.profile-posts .error {
+  padding: 8px 12px;
+  border: 1px solid #d64545;
+  border-radius: 8px;
+  background: rgba(214, 69, 69, 0.12);
+  color: #d64545;
+  font-size: 14px;
+}

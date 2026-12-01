@@ -226,3 +226,9 @@ export async function updatePost(id, changes, imageFile, removeImage) {
 export async function deletePost(id) {
   await request(`/posts/${id}`, { method: "DELETE" });
 }
+
+// Approved posts written by one user, newest first (the profile's Posts tab).
+// Returns { items, page, pageSize, total }. Needs a login.
+export async function getUserPosts(username, page = 1) {
+  return request(`/users/${encodeURIComponent(username)}/posts?page=${page}`);
+}
