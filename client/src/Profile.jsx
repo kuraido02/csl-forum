@@ -83,9 +83,11 @@ function Profile({ user, isMe = true, loggedIn = true }) {
           <button className={tab === "posts" ? "active" : ""} onClick={() => setTab("posts")}>
             Posts{loggedIn && data.total > 0 ? " (" + data.total + ")" : ""}
           </button>
-          <button className={tab === "comments" ? "active" : ""} onClick={() => setTab("comments")}>
-            Comments
-          </button>
+          {isMe && (
+            <button className={tab === "comments" ? "active" : ""} onClick={() => setTab("comments")}>
+              Comments
+            </button>
+          )}
         </div>
 
         {tab === "posts" && !loggedIn && (
@@ -119,7 +121,7 @@ function Profile({ user, isMe = true, loggedIn = true }) {
           </div>
         )}
 
-        {tab === "comments" && <p className="empty">No comments yet.</p>}
+        {tab === "comments" && isMe && <p className="empty">No comments yet.</p>}
       </div>
     </main>
   );
