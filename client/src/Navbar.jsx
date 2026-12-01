@@ -69,6 +69,7 @@ function Navbar({ user, setUser }) {
                   <Link to="/school">School Verification</Link>
                   {canModerate(user) && <Link to="/moderation">Moderation</Link>}
                   {isAdmin(user) && <Link to="/admin/verifications">Verification requests</Link>}
+                  {isAdmin(user) && <Link to="/admin/moderators">Moderators</Link>}
                   <Link to="/settings">Settings</Link>
                   <button onClick={handleLogout}>Log Out</button>
                 </div>

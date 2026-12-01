@@ -1,0 +1,49 @@
+.am {
+  width: calc(100% - 20px);
+  max-width: 640px;
+  margin: 20px auto;
+}
+.am h1 { font-size: 22px; color: var(--accent); margin-bottom: 8px; }
+.am-intro { margin-bottom: 14px; color: var(--text-muted); font-size: 14px; }
+
+.am-card {
+  margin-bottom: 12px;
+  padding: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text);
+}
+.am-card h2 { font-size: 18px; margin-bottom: 6px; color: var(--accent); }
+.am-card h2 span { color: var(--text-muted); font-size: 14px; font-weight: 400; }
+
+.am-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+}
+.am-office { font-size: 12px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; }
+.am-username { color: var(--text-muted); font-size: 13px; }
+.am-vacant { color: var(--text-muted); font-style: italic; }
+
+.am-form { display: flex; gap: 8px; }
+.am-form input { flex: 1; min-width: 0; }
+.am-form .btn { flex: none; }
+
+.am-remove { align-self: flex-start; }
+.am-confirm { display: flex; flex-direction: column; gap: 8px; font-size: 14px; overflow-wrap: anywhere; }
+.am-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.am .field-error { color: #d64545; font-size: 13px; }
+.am-empty { padding: 32px 0; text-align: center; color: var(--text-muted); }
+.am .error {
+  margin-bottom: 10px;
+  padding: 8px 12px;
+  border: 1px solid #d64545;
+  border-radius: 8px;
+  background: rgba(214, 69, 69, 0.12);
+  color: #d64545;
+  font-size: 14px;
+}

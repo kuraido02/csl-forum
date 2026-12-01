@@ -265,3 +265,26 @@ export async function reviewPost(id, decision, { organizationId, note } = {}) {
   });
   return data.post;
 }
+
+// Admin: the five departments, each with its president and vicePresident (or null).
+export async function getDepartments() {
+  const data = await request("/admin/departments");
+  return data.items;
+}
+
+// Admin: puts a person in an office. office = "president" or "vice_president".
+// It replaces whoever held the office. Errors come back as fields.username.
+export async function assignModerator(departmentId, office, username) {
+  await request(`/admin/departments/${departmentId}/moderators/${office}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ username }),
+  });
+}
+
+// Admin: empties an office. The server answers 204.
+export async function removeModerator(departmentId, office) {
+  await request(`/admin/departments/${departmentId}/moderators/${office}`, {
+    method: "DELETE",
+  });
+}
