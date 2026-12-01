@@ -1,0 +1,131 @@
+.mod {
+  width: calc(100% - 20px);
+  max-width: 640px;
+  margin: 20px auto;
+}
+.mod h1 { font-size: 22px; color: var(--accent); }
+.mod-who { margin-bottom: 12px; color: var(--text-muted); font-size: 14px; }
+.mod-back { display: inline-block; margin-bottom: 12px; color: var(--accent); font-weight: 600; }
+
+.mod-flash {
+  margin-bottom: 12px;
+  padding: 10px 14px;
+  border: 1px solid #3a9d5d;
+  border-radius: 10px;
+  background: rgba(58, 157, 93, 0.12);
+  color: #3a9d5d;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.mod-tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.mod-tabs button {
+  padding: 8px 14px;
+  border: none;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  cursor: pointer;
+}
+.mod-tabs button.active { color: var(--text); border-color: var(--accent); font-weight: bold; }
+
+.mod-filter {
+  width: 100%;
+  margin-bottom: 12px;
+  padding: 10px 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+.mod-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 10px;
+  padding: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text);
+}
+.mod-card h1 { font-size: 22px; line-height: 1.25; color: var(--text); }
+.mod-card h2 { font-size: 18px; font-weight: 600; }
+.mod-card h2 a:hover { color: var(--accent); }
+.mod-card .btn { align-self: flex-start; display: inline-block; text-align: center; }
+.mod-center { text-align: center; align-items: center; }
+.mod-center h1 { color: var(--accent); }
+
+.mod-body { display: flex; gap: 10px; align-items: flex-start; }
+.mod-body > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.mod-thumb { width: 72px; height: 72px; object-fit: cover; border-radius: 8px; flex: none; }
+.mod-excerpt {
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.mod-link { color: var(--accent); }
+.mod-dept { color: var(--text-muted); }
+
+/* The full post on the review page */
+.mod-full { white-space: pre-wrap; overflow-wrap: anywhere; }
+.mod .mod-image { max-height: none; object-fit: contain; }
+
+/* Records of decisions */
+.mod-record {
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.mod-record p { margin-top: 4px; }
+.mod-record.approved { background: rgba(58, 157, 93, 0.12); border: 1px solid #3a9d5d; }
+.mod-record.rejected { background: rgba(214, 69, 69, 0.12); border: 1px solid #d64545; }
+
+/* The decision form */
+.mod-form label { font-size: 13px; color: var(--text-muted); }
+.mod-form .hint { font-size: 12px; color: var(--text-muted); }
+.mod-form select,
+.mod-form textarea {
+  width: 100%;
+  padding: 10px 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+.mod-form textarea { resize: vertical; }
+.mod-form select:focus,
+.mod-form textarea:focus { border-color: var(--accent); outline: none; }
+.mod-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.mod-form .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+.mod-empty { padding: 32px 0; text-align: center; color: var(--text-muted); }
+.mod-pager {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 0 24px;
+  color: var(--text-muted);
+}
+.mod .error {
+  padding: 8px 12px;
+  border: 1px solid #d64545;
+  border-radius: 8px;
+  background: rgba(214, 69, 69, 0.12);
+  color: #d64545;
+  font-size: 14px;
+}

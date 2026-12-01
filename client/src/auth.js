@@ -138,6 +138,11 @@ export function isAdmin(user) {
   return user?.role === "admin";
 }
 
+// Moderators (a department President or Vice President) and admins can moderate.
+export function canModerate(user) {
+  return isAdmin(user) || Boolean(user?.moderator);
+}
+
 // Admin: lists verification requests. status = "pending", "approved" or "rejected".
 // Returns { items, page, pageSize, total }.
 export async function getVerificationRequests(status = "pending", page = 1) {
@@ -231,4 +236,32 @@ export async function deletePost(id) {
 // Returns { items, page, pageSize, total }. Needs a login.
 export async function getUserPosts(username, page = 1) {
   return request(`/users/${encodeURIComponent(username)}/posts?page=${page}`);
+}
+
+// The moderation queue. status = "pending", "approved" or "rejected".
+// department (a code like "CS") only works for admins; moderators always get their own.
+export async function getModerationPosts(status = "pending", page = 1, department = "") {
+  const params = new URLSearchParams({ status, page });
+  if (department) params.set("department", department);
+  return request("/moderation/posts?" + params.toString());
+}
+
+// One post with its full body, department and review, for a post in your department.
+export async function getModerationPost(id) {
+  const data = await request(`/moderation/posts/${id}`);
+  return data.post;
+}
+
+// Approves or rejects a pending post.
+// options.organizationId = a corrected tag (leave out to keep it); options.note = optional text.
+export async function reviewPost(id, decision, { organizationId, note } = {}) {
+  const body = { decision };
+  if (organizationId) body.organizationId = organizationId;
+  if (note) body.note = note;
+  const data = await request(`/moderation/posts/${id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  return data.post;
 }

@@ -2,7 +2,7 @@ import "./Navbar.css";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import SearchBar from "./SearchBar";
-import { logout, isAdmin } from "./auth";
+import { logout, isAdmin, canModerate } from "./auth";
 import useTheme from "./useTheme";
 
 function Navbar({ user, setUser }) {
@@ -67,6 +67,7 @@ function Navbar({ user, setUser }) {
                   <Link to="/my-posts">My Posts</Link>
                   <Link to="/edit-profile">Edit Profile</Link>
                   <Link to="/school">School Verification</Link>
+                  {canModerate(user) && <Link to="/moderation">Moderation</Link>}
                   {isAdmin(user) && <Link to="/admin/verifications">Verification requests</Link>}
                   <Link to="/settings">Settings</Link>
                   <button onClick={handleLogout}>Log Out</button>

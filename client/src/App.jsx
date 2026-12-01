@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
-import { getCurrentUser, isAdmin } from "./auth";
+import { getCurrentUser, isAdmin, canModerate } from "./auth";
 import Navbar from "./Navbar";
 import Home from "./Home";
 import Login from "./Login";
@@ -17,6 +17,8 @@ import PostPage from "./PostPage";
 import NewPost from "./NewPost";
 import MyPosts from "./MyPosts";
 import EditPost from "./EditPost";
+import ModerationQueue from "./ModerationQueue";
+import ModerationReview from "./ModerationReview";
 
 function App() {
   // "user" is the logged-in user, or null if nobody is logged in.
@@ -53,6 +55,8 @@ function App() {
         <Route path="/edit-profile" element={user ? <EditProfile user={user} setUser={setUser} /> : <Navigate to="/login" />} />
         <Route path="/school" element={user ? <SchoolVerification user={user} setUser={setUser} /> : <Navigate to="/login" />} />
         <Route path="/settings" element={user ? <Settings user={user} setUser={setUser} /> : <Navigate to="/login" />} />
+        <Route path="/moderation" element={user && canModerate(user) ? <ModerationQueue user={user} /> : <Navigate to="/" />} />
+        <Route path="/moderation/:id" element={user && canModerate(user) ? <ModerationReview /> : <Navigate to="/" />} />
 
         <Route path="/posts/:id" element={user ? <PostPage user={user} /> : <Navigate to="/login" />} />
         <Route path="/posts/new" element={user ? <NewPost user={user} /> : <Navigate to="/login" />} />
