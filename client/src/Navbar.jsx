@@ -21,7 +21,8 @@ function Navbar({ user, setUser }) {
     <header className="tv-nav">
       <div className="tv-nav-inner">
         <Link to="/" className="tv-logo" aria-label="TALAVYN home">
-          <img src="/talavyn-logo-white.png" alt="TALAVYN" />
+          <img className="tv-logo-full" src="/talavyn-logo-white.png" alt="TALAVYN" />
+          <img className="tv-logo-mark" src="/talavyn-mark-white.png" alt="" />
         </Link>
 
         <div className="tv-search">

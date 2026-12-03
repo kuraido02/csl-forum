@@ -19,7 +19,9 @@
 }
 
 .tv-logo { display: flex; align-items: center; margin-right: auto; }
-.tv-logo img { height: 30px; width: auto; display: block; }
+.tv-logo img { width: auto; }
+.tv-logo-mark { display: block; height: 34px; }
+.tv-logo-full { display: none; height: 30px; }
 
 .tv-actions { display: flex; align-items: center; gap: 10px; }
 
@@ -96,4 +98,6 @@
   .tv-logo { margin-right: 0; }
   .tv-search { order: 0; flex: 1 1 auto; max-width: 420px; }
   .tv-actions { margin-left: auto; }
+  .tv-logo-mark { display: none; }
+  .tv-logo-full { display: block; }
 }
