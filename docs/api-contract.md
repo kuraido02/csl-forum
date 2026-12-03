@@ -1,4 +1,6 @@
-# CSL Forum — API Contract (Phase 1 + Phase 2)
+# CSL Forum — API Contract (Phase 1 + 2 + 3)
+
+> **Status 2026-12-02: sections 8–11 (Phase 3) were reviewed in Round A1 and are agreed on paper. NOTHING IS BUILT yet.** Items marked **[DEFAULT]** are proposals Ivan can still change; each one is confirmed in the round that builds it. Reviewed changes in A1: section 2 `DELETE /users/me` now says what happens to comments and votes; section 7 stray backtick removed; section 11 rate limit changed to per minute.
 
 Shared agreement between **backend (server/)** and **frontend (client/)**.
 If an endpoint changes, update this file in the same pull request.
@@ -38,7 +40,7 @@ If an endpoint changes, update this file in the same pull request.
 | 403 | `FORBIDDEN` | Logged in but not allowed (e.g. not admin, not the author, wrong department) |
 | 403 | `EMAIL_NOT_VERIFIED` | Login blocked until the email is verified |
 | 403 | `ACCOUNT_BANNED` | Account is banned |
-| 403 | `SCHOOL_NOT_VERIFIED` | Posting needs a school-verified account |
+| 403 | `SCHOOL_NOT_VERIFIED` | Posting, commenting and voting need a school-verified account |
 | 403 | `PROFILE_INCOMPLETE` | Posting needs a registered course in the profile |
 | 404 | `NOT_FOUND` | Thing doesn't exist (or you are not allowed to know it exists) |
 | 409 | `CONFLICT` | Already exists or already done (username/email taken, request already reviewed, ...) |
@@ -66,6 +68,9 @@ If an endpoint changes, update this file in the same pull request.
 | `linkUrl` (post) | valid `http://` or `https://` URL, up to 2048 chars |
 | `image` (post) | image/jpeg, image/png, image/webp; max 5 MB; one image per post |
 | `note` (review) | up to 500 chars |
+| `body` (comment) | 1–2000 chars, plain text, trimmed |
+| `reason` (comment deletion) | up to 500 chars |
+| `value` (vote) | `1` (up) or `-1` (down) |
 
 ### The `user` object (returned by several endpoints)
 
@@ -120,10 +125,14 @@ If an endpoint changes, update this file in the same pull request.
     "yearLevel": 2
   },
   "createdAt": "2026-11-11T09:00:00.000Z",
-  "publishedAt": "2026-11-11T10:30:00.000Z"
+  "publishedAt": "2026-11-11T10:30:00.000Z",
+  "score": 4,
+  "myVote": null,
+  "commentCount": 3
 }
 ```
 
+- `score`, `myVote` and `commentCount` come with Phase 3 (section 9). `myVote` is `1`, `-1` or `null`.
 - `body`, `linkUrl`, `imageUrl` are `null` when not used. A post always has a `title` and at least one of `body`, `linkUrl`, `imageUrl`.
 - `author.course`, `schoolYear` and `yearLevel` are for the hover card on the author's name or picture. They are information only and do not limit what anyone can see.
 - **`PostSummary`** (used in lists) is the same object, but with `excerpt` (first 300 characters of the body) instead of `body`.
@@ -281,6 +290,7 @@ Delete own account (soft delete). Requires password.
 ```
 - `204` and the cookie is cleared. The account is soft-deleted: username and email are freed, profile data is erased, a moderator office is vacated.
 - The user's `pending` and `rejected` posts are removed. Their `approved` posts stay, shown as written by `[deleted]`.
+- **Phase 3 [DEFAULT]:** their comments stay too, shown as written by `[deleted]` (section 8, rule 9), and their votes stay counted. The deleted account's profile (and its Comments tab) is gone (`404`).
 - `400 VALIDATION_ERROR` with `fields.password` (wrong password)
 - `403 FORBIDDEN` (admin accounts can't be deleted here)
 
@@ -291,11 +301,8 @@ Approved posts written by that user, newest first (the profile's Posts tab).
 - Only `approved` posts that are not deleted appear. Pending and rejected posts are never listed here (the author sees them in `GET /posts/mine`).
 - If the author's account was deleted, this endpoint returns `404` (the profile no longer exists). Their approved posts stay on the homepage, shown as written by `[deleted]`.
 
-### GET `/users/:username/comments`  *(stub until Phase 3)*
-Returns an empty list until comments exist:
-```json
-{ "items": [], "page": 1, "pageSize": 20, "total": 0 }
-```
+### GET `/users/:username/comments` 🔒
+Changed in Phase 3: it is now a real endpoint with a restriction (only the user, the moderators of their department, and admins). See **section 8**.
 
 ---
 
@@ -537,6 +544,193 @@ Moderators can be a normal student account: their `role` stays `student`, and th
 
 ---
 
+## 8. Comments (Phase 3)
+
+Everything marked **[DEFAULT]** is a proposal. Change it here before the round that builds it.
+
+### Comment rules
+
+1. **Who can comment, reply or vote:** a logged-in user (login already needs a verified email) who is **school-verified** (`403 SCHOOL_NOT_VERIFIED` otherwise). Same checks as posting, but **no registered course is required** (no `PROFILE_INCOMPLETE` here).
+2. Comments exist only under **approved, not deleted** posts. For any other post the answer is `404 NOT_FOUND`, same as `GET /posts/:id`.
+3. A comment is **plain text**, 1–2000 characters, trimmed. No images, no links preview. **[DEFAULT]**
+4. **Replies:** send `parentId` (the id of the comment you answer). The parent must belong to the same post and must not be deleted. **[DEFAULT]** Replies can go at most **6 levels deep**; a deeper one is refused with `400` and `fields.parentId`. The frontend hides the Reply button at level 6.
+5. A post can hold at most **500 comments** (deleted ones do not count). The 501st gets `409 CONFLICT`. **[DEFAULT]** This is why the list is not paginated.
+6. **The author can edit and delete their own comment.** Editing shows no "edited" marker. **[DEFAULT]**
+7. **Deleting:** the comment is removed **including the author's name**, but the replies under it stay. It is then shown as a **placeholder** (see `deleted` below). A deleted comment with no visible replies simply disappears from the list.
+8. **Moderators and admins can delete inappropriate comments** (section 10). Reporting a comment (users flag it for the moderators) comes later, in the reporting phase.
+9. If a user deletes their account, their comments stay and are shown as written by `[deleted]`, the same convention as posts. **[DEFAULT]**
+10. **Rate limit:** 30 new comments per hour per user, only successful ones count (`429 RATE_LIMITED`). **[DEFAULT]**
+
+### The `comment` object
+
+```json
+{
+  "id": 205,
+  "postId": 31,
+  "parentId": null,
+  "body": "Great explanation, the light switch idea helped me.",
+  "deleted": false,
+  "deletedBy": null,
+  "author": {
+    "id": 12,
+    "username": "ivan_clyd",
+    "displayName": "Ivan Clyd",
+    "avatarUrl": "/uploads/avatars/12-1731200000000.png",
+    "course": { "id": 5, "code": "BSED", "name": "BS Education" },
+    "schoolYear": "2026-2027",
+    "yearLevel": 2
+  },
+  "score": 4,
+  "myVote": 1,
+  "createdAt": "2026-11-12T08:15:00.000Z"
+}
+```
+
+- `parentId` is `null` for a top-level comment.
+- `author` has the same shape as the post author (hover card). For a deleted account it is shown as `[deleted]`, like posts.
+- **Placeholder** (a deleted comment that still has replies): `"deleted": true`, `"body": null`, `"author": null`, `"score": 0`, `"myVote": null`. `deletedBy` is `"author"` or `"moderator"` so the UI can write "Deleted by the author" or "Removed by a moderator".
+- `score` = upvotes minus downvotes. `myVote` is `1`, `-1` or `null` (you have not voted).
+
+### POST `/posts/:postId/comments` 🔒
+```json
+{ "body": "Great explanation!", "parentId": 201 }
+```
+`parentId` is optional.
+- `201` → `{ "comment": { ...comment } }`
+- `400 VALIDATION_ERROR` (`fields.body`: empty or over 2000 chars; `fields.parentId`: not a comment of this post, deleted, or deeper than 6 levels)
+- `403 SCHOOL_NOT_VERIFIED`
+- `404 NOT_FOUND` (post not visible or deleted)
+- `409 CONFLICT` (the post already has 500 comments)
+- `429 RATE_LIMITED`
+
+### GET `/posts/:postId/comments` 🔒
+All comments of the post as a **flat list, oldest first**. The frontend builds the tree with `parentId`. Placeholders for deleted comments with replies are included.
+- `200` → `{ "items": [ ...comment ], "total": 12 }` (`total` counts visible comments, placeholders not included)
+- `404 NOT_FOUND` (post not visible or deleted)
+
+### PATCH `/comments/:id` 🔒
+Author only. Only `body` can change.
+```json
+{ "body": "Great explanation, thank you!" }
+```
+- `200` → `{ "comment": { ...comment } }`
+- `400 VALIDATION_ERROR` (`fields.body`)
+- `403 FORBIDDEN` (not your comment), `403 SCHOOL_NOT_VERIFIED`
+- `404 NOT_FOUND` (missing, already deleted, or the post is no longer visible)
+
+### DELETE `/comments/:id` 🔒
+Author only (soft delete, rule 7).
+- `204`
+- `403 FORBIDDEN` (not your comment), `404 NOT_FOUND`
+
+### GET `/users/:username/comments` 🔒  *(replaces the Phase 1 stub)*
+The Comments tab of a profile: every visible comment written by that user, newest first.
+
+**Who may open this list: [CONFIRMED by Ivan, 2026-12-01; repeated 2026-12-02]**
+
+| Viewer | Result |
+|---|---|
+| The user themself | allowed |
+| A **moderator** (President or Vice President) of the department of that user's registered course | allowed |
+| An **admin** | allowed, any user |
+| Anyone else, including a moderator of another department | `403 FORBIDDEN` |
+
+- A comment still shows under its post to everyone who can see the post. This rule only controls **browsing all of one person's comments**.
+- If the user has no registered course, only the user and admins can open the list.
+- Only non-deleted comments on visible (approved, not deleted) posts are listed.
+- `200`
+```json
+{
+  "items": [
+    { "...comment fields...": "...", "post": { "id": 31, "title": "An easier way to understand binary numbers" } }
+  ],
+  "page": 1, "pageSize": 20, "total": 7
+}
+```
+- `403 FORBIDDEN`, `404 NOT_FOUND` (same rule as the public profile: unknown, deleted or unverified user)
+- The frontend shows the Comments tab on someone else's profile **only** when `canModerate(user)` is true, and still handles a `403` (a moderator of another department).
+
+---
+
+## 9. Votes (Phase 3)
+
+One vote per user per item, for **posts and comments**: up (`1`), down (`-1`), or no vote.
+
+Rules:
+1. Same checks as commenting: login and school-verified (`403 SCHOOL_NOT_VERIFIED`).
+2. You can vote only on an **approved, not deleted** post and on **visible comments** (`404` otherwise).
+3. **You cannot vote on your own post or comment:** `403 FORBIDDEN`. **[DEFAULT]**
+4. Voting again with the other value **switches** the vote. Voting again with the same value changes nothing (it is not an error).
+5. **Rate limit:** 200 vote actions per hour per user (`429 RATE_LIMITED`). **[DEFAULT]**
+6. The icon is a frontend decision (the lightbulb idea). The API only knows `1` and `-1`.
+
+### PUT `/posts/:id/vote` 🔒
+```json
+{ "value": 1 }
+```
+- `200` → `{ "score": 5, "myVote": 1 }`
+- `400 VALIDATION_ERROR` (`fields.value`: not `1` or `-1`)
+- `403 FORBIDDEN` (own post), `403 SCHOOL_NOT_VERIFIED`
+- `404 NOT_FOUND`, `429 RATE_LIMITED`
+
+### DELETE `/posts/:id/vote` 🔒
+Removes your vote.
+- `200` → `{ "score": 4, "myVote": null }`
+- `404 NOT_FOUND`
+
+### PUT `/comments/:id/vote` 🔒 and DELETE `/comments/:id/vote` 🔒
+Exactly the same as for posts (same body, same answers).
+
+### New fields on post objects
+Every `post` and `PostSummary` (feed, post page, my posts, profile Posts tab, moderation) gets:
+
+| Field | Meaning |
+|---|---|
+| `score` | upvotes minus downvotes |
+| `myVote` | `1`, `-1` or `null` |
+| `commentCount` | visible (not deleted) comments on the post |
+
+---
+
+## 10. Moderator: delete comments (Phase 3)
+
+### DELETE `/moderation/comments/:id` 🔒🧑‍⚖️
+```json
+{ "reason": "Insulting another student." }
+```
+`reason` is optional, up to 500 chars. It is stored for the record and is not shown to anyone yet.
+- `204`. The comment becomes a placeholder with `deletedBy: "moderator"` (rule 7). Its replies stay.
+- `403 FORBIDDEN` (not a moderator or admin)
+- `404 NOT_FOUND` (missing, already deleted, or outside your department, so its existence stays private)
+- **Department wall [DEFAULT, to be confirmed in Round D]:** a moderator can delete only comments **written by users registered in a course of their department**, the same rule as the Comments tab. Admins can delete any comment. A comment whose author has no course can be deleted by admins only.
+- A moderator may delete their own comment here too, and the author can always use `DELETE /comments/:id`.
+- Moderators find comments through the profile Comments tab (section 8) or on the post page, where the same button is shown to everyone who `canModerate`; the server decides if it is allowed.
+
+---
+
+## 11. Public preview for guests (Phase 3)
+
+### GET `/public/posts` (no login)
+The newest approved posts, so a visitor can see what the forum is before registering.
+- Optional `?organization=BSCS`.
+- `200` → `{ "items": [ ...PublicPost ] }` with **at most 10** items, newest published first, no pages.
+```json
+{
+  "id": 31,
+  "title": "An easier way to understand binary numbers",
+  "excerpt": "Think of each bit as a light switch...",
+  "organization": { "id": 1, "code": "BSCS", "name": "BS Computer Science" },
+  "author": { "displayName": "Ivan Clyd", "course": { "code": "BSED" } },
+  "score": 4,
+  "commentCount": 3,
+  "publishedAt": "2026-11-11T10:30:00.000Z"
+}
+```
+- **[DEFAULT] privacy:** only `approved` posts. No `body`, `linkUrl` or `imageUrl`, no author `username`, `avatarUrl`, `id`, school year or year level, no `myVote`, and no comments. Guests cannot open a post, a profile or a comment list: `GET /posts/:id` and the others still answer `401`. (Open for the group: showing the author's `displayName` to the public.)
+- **[DEFAULT]** `429 RATE_LIMITED` after 60 requests per **minute** per IP address (per minute, not per hour, because many students share one school IP).
+- The frontend shows the cards, and any click leads to the login or register page.
+
+---
 ## Frontend pages this contract supports
 
 | Page | Route | Endpoints |
@@ -546,11 +740,12 @@ Moderators can be a normal student account: their `role` stays `student`, and th
 | Verify email | `/verify-email?token=` | `POST /auth/verify-email`, `POST /auth/resend-verification` |
 | Forgot password | `/forgot-password` | `POST /auth/forgot-password` |
 | Reset password | `/reset-password?token=` | `POST /auth/reset-password` |
-| Profile (view) | `/u/:username` | `GET /users/:username`, `GET /users/:username/posts` |
+| Profile (view) | `/u/:username` | `GET /users/:username`, `GET /users/:username/posts`, `GET /users/:username/comments` (owner, department moderators, admins) |
 | Edit profile / settings | `/settings` | `PATCH /users/me`, `GET /courses`, avatar, `change-password`, `DELETE /users/me` |
 | Get verified | `/settings/verification` | `POST /verification-requests`, `GET /verification-requests/me` |
-| Homepage (all approved posts, filter by organization) | `/` | `GET /posts`, `GET /organizations` |
-| Post detail | `/posts/:id` | `GET /posts/:id` |
+| Homepage (all approved posts, filter by organization) | `/` | `GET /posts`, `GET /organizations`, vote endpoints |
+| Guest preview (not logged in) | `/` when logged out | `GET /public/posts` |
+| Post detail | `/posts/:id` | `GET /posts/:id`, `GET` and `POST /posts/:postId/comments`, `PATCH` and `DELETE /comments/:id`, votes, `DELETE /moderation/comments/:id` |
 | New / edit post | `/posts/new`, `/posts/:id/edit` | `POST /posts`, `PATCH /posts/:id`, `GET /organizations` |
 | My posts (pending, approved, rejected) | `/my-posts` | `GET /posts/mine`, `DELETE /posts/:id` |
 | Moderation queue | `/moderation` | `GET /moderation/posts`, `GET /moderation/posts/:id`, `PATCH /moderation/posts/:id`, `GET /organizations` |
@@ -570,10 +765,14 @@ Moderators can be a normal student account: their `role` stays `student`, and th
 9. **Moderators** are the President and Vice President of each of the five departments, routed by the **author's registered course**, not by the organization tag. The server decides; the client can't override it.
 10. **Moderator powers:** approve, reject, and correct the organization tag. Every decision is recorded with the moderator, the time and an optional note.
 11. **Moderators may review their own posts.** They are responsible representatives, so there is no self-review restriction. Every decision is still recorded, so a self-review stays visible.
+12. **Votes on posts and comments** (one per user per item). Commenting and voting need the same checks as posting (school-verified), but no registered course.
+13. **Deleting a comment** removes the text and the author's name but keeps the replies. Moderators and admins can delete inappropriate comments.
+14. **Browsing all comments of one person** is limited to the person, the moderators of their department, and admins (2026-12-01).
+15. **Guest preview** (`GET /public/posts`) is part of Phase 3 (2026-11-30).
 
 ### Assumptions to confirm (CONFIRMED)
 
-- **Viewing posts requires a login** (rule: "visible to every registered user").
+- **Viewing posts requires a login** (rule: "visible to every registered user"). The only exception is the short guest preview, `GET /public/posts` (section 11).
 - **Teachers** register a course (their department) and may post; they have no school year or year level.
 - **School year** means the academic year, written `2026-2027`.
 - **Editing an approved post** sends it back to `pending`.
