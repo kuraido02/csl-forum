@@ -3,7 +3,7 @@ const { z } = require("zod");
 const db = require("../db");
 const requireAuth = require("../middleware/requireAuth");
 const formatComment = require("../utils/formatComment");
-const { findCommentById } = require("../utils/comments");
+const { COMMENT_SELECT, findCommentById } = require("../utils/comments");
 const { findPostById } = require("../utils/posts");
 const { findFullUserById } = require("../utils/users");
 const { sendError, sendValidationError } = require("../utils/http");
@@ -94,6 +94,58 @@ router.post("/posts/:postId/comments", requireAuth, async (req, res) => {
     const row = await findCommentById(result.insertId);
 
     res.status(201).json({ comment: formatComment(row) });
+  } catch (err) {
+    console.error(err);
+    sendError(res, 500, "SERVER_ERROR", "Something went wrong.");
+  }
+});
+
+// All comments of a post: one flat list, oldest first. The frontend builds the tree.
+router.get("/posts/:postId/comments", requireAuth, async (req, res) => {
+  try {
+    // 1. The post must exist and be visible to everyone (approved, not deleted)
+    if (!/^\d+$/.test(req.params.postId)) {
+      return sendError(res, 404, "NOT_FOUND", "Post not found.");
+    }
+    const post = await findPostById(Number(req.params.postId));
+    if (!post || post.status !== "approved") {
+      return sendError(res, 404, "NOT_FOUND", "Post not found.");
+    }
+
+    // 2. ALL comments of the post, deleted ones too. A reply is always newer
+    //    than its parent, so a parent always comes BEFORE its replies in this list.
+    const [rows] = await db.query(
+      `${COMMENT_SELECT}
+       WHERE cm.post_id = ?
+       ORDER BY cm.created_at ASC, cm.id ASC`,
+      [post.id]
+    );
+
+    // 3. Decide which rows to send. Walk from the NEWEST row to the OLDEST:
+    //    - a live comment is always kept;
+    //    - a deleted comment is kept only if a kept reply points to it
+    //      (it becomes a placeholder so the replies keep their place).
+    //    Every kept row also marks its parent as "needed".
+    const needed = new Set();
+    const kept = [];
+    for (let i = rows.length - 1; i >= 0; i--) {
+      const row = rows[i];
+      const isDeleted = row.deleted_at !== null;
+      if (isDeleted && !needed.has(row.id)) continue;
+
+      kept.push(row);
+      if (row.parent_id !== null) needed.add(row.parent_id);
+    }
+    kept.reverse(); // back to oldest first
+
+    // 4. total counts only live comments (placeholders are not counted)
+    const total = kept.filter((row) => row.deleted_at === null).length;
+
+    res.json({
+      items: kept.map((row) => formatComment(row)),
+      total,
+      pinnedCommentId: null, // pinning comes in round B6
+    });
   } catch (err) {
     console.error(err);
     sendError(res, 500, "SERVER_ERROR", "Something went wrong.");

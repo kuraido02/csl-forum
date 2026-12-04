@@ -571,6 +571,7 @@ Everything marked **[DEFAULT]** is a proposal. Change it here before the round t
   "body": "Great explanation, the light switch idea helped me.",
   "deleted": false,
   "deletedBy": null,
+  "pinned": false,
   "author": {
     "id": 12,
     "username": "ivan_clyd",
@@ -587,8 +588,9 @@ Everything marked **[DEFAULT]** is a proposal. Change it here before the round t
 ```
 
 - `parentId` is `null` for a top-level comment.
+- `pinned` is `true` for the one comment the post's author pinned (decided 2026-12-03: only the post's author can pin, one per post, any comment). Pinning itself is built later (round B6); until then `pinned` is always `false`.
 - `author` has the same shape as the post author (hover card). For a deleted account it is shown as `[deleted]`, like posts.
-- **Placeholder** (a deleted comment that still has replies): `"deleted": true`, `"body": null`, `"author": null`, `"score": 0`, `"myVote": null`. `deletedBy` is `"author"` or `"moderator"` so the UI can write "Deleted by the author" or "Removed by a moderator".
+- **Placeholder** (a deleted comment that still has replies): `"deleted": true`, `"body": null`, `"author": null`, `"score": 0`, `"myVote": null`, `"pinned": false`. `deletedBy` is `"author"` or `"moderator"` (an admin's deletion also shows as `"moderator"`) so the UI can write "Deleted by the author" or "Removed by a moderator". `id`, `postId`, `parentId` and `createdAt` stay, so the thread keeps its shape.
 - `score` = upvotes minus downvotes. `myVote` is `1`, `-1` or `null` (you have not voted).
 
 ### POST `/posts/:postId/comments` 🔒
@@ -604,8 +606,9 @@ Everything marked **[DEFAULT]** is a proposal. Change it here before the round t
 - `429 RATE_LIMITED`
 
 ### GET `/posts/:postId/comments` 🔒
-All comments of the post as a **flat list, oldest first**. The frontend builds the tree with `parentId`. Placeholders for deleted comments with replies are included.
-- `200` → `{ "items": [ ...comment ], "total": 12 }` (`total` counts visible comments, placeholders not included)
+All comments of the post as a **flat list, oldest first**. The frontend builds the tree with `parentId`. Placeholders for deleted comments with replies are included. A deleted comment with no visible replies (also not through other deleted comments) is left out.
+- `200` → `{ "items": [ ...comment ], "total": 12, "pinnedCommentId": null }` (`total` counts visible comments, placeholders not included; `pinnedCommentId` is the id of the pinned comment or `null`, always `null` until round B6)
+- Any logged-in user can read it (school verification is only needed to write).
 - `404 NOT_FOUND` (post not visible or deleted)
 
 ### PATCH `/comments/:id` 🔒
