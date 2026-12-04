@@ -64,4 +64,14 @@ const commentLimiter = makeLimiter({
   message: "You are commenting too fast. Try again in a little while.",
 });
 
-module.exports = { loginLimiter, emailLimiter, registerLimiter, postLimiter, commentLimiter };
+// Voting: 200 vote actions per hour per user. Adding, switching and removing a
+// vote all count; only successful ones do.
+const voteLimiter = makeLimiter({
+  windowMinutes: 60,
+  max: 200,
+  onlySuccesses: true,
+  perUser: true,
+  message: "You are voting too fast. Try again in a little while.",
+});
+
+module.exports = { loginLimiter, emailLimiter, registerLimiter, postLimiter, commentLimiter, voteLimiter, };

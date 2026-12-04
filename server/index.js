@@ -19,6 +19,7 @@ app.use("/api", require("./routes/verification"));
 app.use("/api", require("./routes/reference"));
 app.use("/api/posts", require("./routes/posts"));
 app.use("/api", require("./routes/comments"));
+app.use("/api", require("./routes/votes"));
 app.use("/api/moderation", require("./routes/moderation"));
 app.use("/api/admin/departments", require("./routes/adminDepartments"));
 
