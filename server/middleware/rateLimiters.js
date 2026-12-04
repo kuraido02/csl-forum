@@ -55,4 +55,13 @@ const postLimiter = makeLimiter({
   message: "You are posting too fast. Try again in a little while.",
 });
 
-module.exports = { loginLimiter, emailLimiter, registerLimiter, postLimiter };
+// Writing comments and replies: 30 per hour per user. Only successful ones count.
+const commentLimiter = makeLimiter({
+  windowMinutes: 60,
+  max: 30,
+  onlySuccesses: true,
+  perUser: true,
+  message: "You are commenting too fast. Try again in a little while.",
+});
+
+module.exports = { loginLimiter, emailLimiter, registerLimiter, postLimiter, commentLimiter };

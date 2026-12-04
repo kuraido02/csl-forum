@@ -1,6 +1,6 @@
 # CSL Forum — API Contract (Phase 1 + 2 + 3)
 
-> **Status 2026-12-02: sections 8–11 (Phase 3) were reviewed in Round A1 and are agreed on paper. NOTHING IS BUILT yet.** Items marked **[DEFAULT]** are proposals Ivan can still change; each one is confirmed in the round that builds it. Reviewed changes in A1: section 2 `DELETE /users/me` now says what happens to comments and votes; section 7 stray backtick removed; section 11 rate limit changed to per minute.
+> **Status 2026-12-04: comments (B1 to B4) are built and tested; the pinned-comment endpoints were added to section 8 (rule 11) and are built in round B6.** Older note, 2026-12-02: sections 8–11 (Phase 3) were reviewed in Round A1 and are agreed on paper. NOTHING IS BUILT yet.** Items marked **[DEFAULT]** are proposals Ivan can still change; each one is confirmed in the round that builds it. Reviewed changes in A1: section 2 `DELETE /users/me` now says what happens to comments and votes; section 7 stray backtick removed; section 11 rate limit changed to per minute.
 
 Shared agreement between **backend (server/)** and **frontend (client/)**.
 If an endpoint changes, update this file in the same pull request.
@@ -559,7 +559,8 @@ Everything marked **[DEFAULT]** is a proposal. Change it here before the round t
 7. **Deleting:** the comment is removed **including the author's name**, but the replies under it stay. It is then shown as a **placeholder** (see `deleted` below). A deleted comment with no visible replies simply disappears from the list.
 8. **Moderators and admins can delete inappropriate comments** (section 10). Reporting a comment (users flag it for the moderators) comes later, in the reporting phase.
 9. If a user deletes their account, their comments stay and are shown as written by `[deleted]`, the same convention as posts. **[DEFAULT]**
-10. **Rate limit:** 30 new comments per hour per user, only successful ones count (`429 RATE_LIMITED`). **[DEFAULT]**
+10. **Rate limit:** 30 new comments per hour per user, only successful ones count (`429 RATE_LIMITED`). Replies count too. **[DEFAULT]**
+11. **Pinning (decided 2026-12-03):** only the **author of the post** can pin or unpin a comment on it. Moderators and admins cannot. **One** pinned comment per post (pinning another one replaces it). **Any** comment can be pinned, top-level or a reply.
 
 ### The `comment` object
 
@@ -588,7 +589,7 @@ Everything marked **[DEFAULT]** is a proposal. Change it here before the round t
 ```
 
 - `parentId` is `null` for a top-level comment.
-- `pinned` is `true` for the one comment the post's author pinned (decided 2026-12-03: only the post's author can pin, one per post, any comment). Pinning itself is built later (round B6); until then `pinned` is always `false`.
+- `pinned` is `true` for the one comment the post's author pinned (see "Pin a comment" below). A deleted comment (placeholder) is never pinned.
 - `author` has the same shape as the post author (hover card). For a deleted account it is shown as `[deleted]`, like posts.
 - **Placeholder** (a deleted comment that still has replies): `"deleted": true`, `"body": null`, `"author": null`, `"score": 0`, `"myVote": null`, `"pinned": false`. `deletedBy` is `"author"` or `"moderator"` (an admin's deletion also shows as `"moderator"`) so the UI can write "Deleted by the author" or "Removed by a moderator". `id`, `postId`, `parentId` and `createdAt` stay, so the thread keeps its shape.
 - `score` = upvotes minus downvotes. `myVote` is `1`, `-1` or `null` (you have not voted).
@@ -607,7 +608,7 @@ Everything marked **[DEFAULT]** is a proposal. Change it here before the round t
 
 ### GET `/posts/:postId/comments` 🔒
 All comments of the post as a **flat list, oldest first**. The frontend builds the tree with `parentId`. Placeholders for deleted comments with replies are included. A deleted comment with no visible replies (also not through other deleted comments) is left out.
-- `200` → `{ "items": [ ...comment ], "total": 12, "pinnedCommentId": null }` (`total` counts visible comments, placeholders not included; `pinnedCommentId` is the id of the pinned comment or `null`, always `null` until round B6)
+- `200` → `{ "items": [ ...comment ], "total": 12, "pinnedCommentId": null }` (`total` counts visible comments, placeholders not included; `pinnedCommentId` is the id of the pinned comment or `null`; the same comment also has `pinned: true`. Show it first, with its parent for context if it is a reply)
 - Any logged-in user can read it (school verification is only needed to write).
 - `404 NOT_FOUND` (post not visible or deleted)
 
@@ -625,6 +626,27 @@ Author only. Only `body` can change.
 Author only (soft delete, rule 7).
 - `204`
 - `403 FORBIDDEN` (not your comment), `404 NOT_FOUND`
+- If the comment was pinned, the pin is removed too.
+
+### Pin a comment (rule 11)
+
+#### PUT `/posts/:postId/pinned-comment` 🔒
+Only the author of the post.
+```json
+{ "commentId": 205 }
+```
+- `200` → `{ "pinnedCommentId": 205 }`
+- `400 VALIDATION_ERROR` with `fields.commentId` (missing, not a number, not a comment of this post, or already deleted)
+- `403 FORBIDDEN` (you are not the author of the post; this includes moderators and admins)
+- `404 NOT_FOUND` (post missing, deleted, or not approved)
+- Pinning the comment that is already pinned changes nothing and returns `200`. Pinning another comment replaces the old pin.
+
+#### DELETE `/posts/:postId/pinned-comment` 🔒
+Unpins. Only the author of the post.
+- `204` (also when nothing was pinned)
+- `403 FORBIDDEN`, `404 NOT_FOUND` (same as above)
+
+The pin is removed automatically when the pinned comment is deleted (by its author or by a moderator).
 
 ### GET `/users/:username/comments` 🔒  *(replaces the Phase 1 stub)*
 The Comments tab of a profile: every visible comment written by that user, newest first.
@@ -748,7 +770,7 @@ The newest approved posts, so a visitor can see what the forum is before registe
 | Get verified | `/settings/verification` | `POST /verification-requests`, `GET /verification-requests/me` |
 | Homepage (all approved posts, filter by organization) | `/` | `GET /posts`, `GET /organizations`, vote endpoints |
 | Guest preview (not logged in) | `/` when logged out | `GET /public/posts` |
-| Post detail | `/posts/:id` | `GET /posts/:id`, `GET` and `POST /posts/:postId/comments`, `PATCH` and `DELETE /comments/:id`, votes, `DELETE /moderation/comments/:id` |
+| Post detail | `/posts/:id` | `GET /posts/:id`, `GET` and `POST /posts/:postId/comments`, `PATCH` and `DELETE /comments/:id`, `PUT` and `DELETE /posts/:postId/pinned-comment`, votes, `DELETE /moderation/comments/:id` |
 | New / edit post | `/posts/new`, `/posts/:id/edit` | `POST /posts`, `PATCH /posts/:id`, `GET /organizations` |
 | My posts (pending, approved, rejected) | `/my-posts` | `GET /posts/mine`, `DELETE /posts/:id` |
 | Moderation queue | `/moderation` | `GET /moderation/posts`, `GET /moderation/posts/:id`, `PATCH /moderation/posts/:id`, `GET /organizations` |
@@ -772,6 +794,7 @@ The newest approved posts, so a visitor can see what the forum is before registe
 13. **Deleting a comment** removes the text and the author's name but keeps the replies. Moderators and admins can delete inappropriate comments.
 14. **Browsing all comments of one person** is limited to the person, the moderators of their department, and admins (2026-12-01).
 15. **Guest preview** (`GET /public/posts`) is part of Phase 3 (2026-11-30).
+16. **Pinned comment** (2026-12-03): only the post's author pins; one per post; any comment, top-level or reply.
 
 ### Assumptions to confirm (CONFIRMED)
 

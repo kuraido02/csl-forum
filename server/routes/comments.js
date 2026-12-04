@@ -7,6 +7,7 @@ const { COMMENT_SELECT, findCommentById } = require("../utils/comments");
 const { findPostById } = require("../utils/posts");
 const { findFullUserById } = require("../utils/users");
 const { sendError, sendValidationError } = require("../utils/http");
+const { commentLimiter } = require("../middleware/rateLimiters");
 
 const router = express.Router();
 
@@ -33,7 +34,7 @@ const createCommentSchema = z.object({
     .optional(),
 });
 
-router.post("/posts/:postId/comments", requireAuth, async (req, res) => {
+router.post("/posts/:postId/comments", requireAuth, commentLimiter, async (req, res) => {
   try {
     // 1. Who is commenting? Same account check as posting (but no course needed)
     const user = await findFullUserById(req.user.id);
@@ -148,10 +149,15 @@ router.get("/posts/:postId/comments", requireAuth, async (req, res) => {
     // 4. total counts only live comments (placeholders are not counted)
     const total = kept.filter((row) => row.deleted_at === null).length;
 
+    // The pinned comment is sent only while it is a live comment of this post
+    const pinnedId = post.pinned_comment_id;
+    const pinnedIsLive =
+      pinnedId !== null && kept.some((row) => row.id === pinnedId && row.deleted_at === null);
+
     res.json({
-      items: kept.map((row) => formatComment(row)),
+      items: kept.map((row) => formatComment(row, { pinned: pinnedIsLive && row.id === pinnedId })),
       total,
-      pinnedCommentId: null, // pinning comes in round B6
+      pinnedCommentId: pinnedIsLive ? pinnedId : null,
     });
   } catch (err) {
     console.error(err);
@@ -250,6 +256,173 @@ router.delete("/comments/:id", requireAuth, async (req, res) => {
     if (result.affectedRows === 0) {
       return sendError(res, 404, "NOT_FOUND", "Comment not found.");
     }
+
+    // If this comment was the pinned one, the pin goes away with it
+    await db.query(
+      "UPDATE posts SET pinned_comment_id = NULL, updated_at = updated_at WHERE id = ? AND pinned_comment_id = ?",
+      [post.id, comment.id]
+    );
+
+    res.status(204).send();
+  } catch (err) {
+    console.error(err);
+    sendError(res, 500, "SERVER_ERROR", "Something went wrong.");
+  }
+});
+
+const COMMENTS_PAGE_SIZE = 20;
+
+// The Comments tab of a profile. Not public: only the user, an admin, or a
+// moderator of the department of THAT user's registered course may open it.
+router.get("/users/:username/comments", requireAuth, async (req, res) => {
+  try {
+    // 1. Find the user whose comments are wanted (same rule as the public profile)
+    const [userRows] = await db.query(
+      `SELECT u.id, c.department_id
+       FROM users u
+       JOIN profiles pr ON pr.user_id = u.id
+       LEFT JOIN courses c ON c.id = pr.course_id
+       WHERE u.username = ?
+         AND u.status <> 'deleted'
+         AND u.email_verified_at IS NOT NULL
+       LIMIT 1`,
+      [req.params.username]
+    );
+    const target = userRows[0];
+    if (!target) return sendError(res, 404, "NOT_FOUND", "User not found.");
+
+    // 2. Who is asking? Only 3 kinds of viewers are allowed in.
+    const viewer = await findFullUserById(req.user.id);
+    if (!viewer) return sendError(res, 401, "UNAUTHENTICATED", "Please log in.");
+
+    const isOwner = viewer.id === target.id;
+    const isAdmin = viewer.role === "admin";
+    // A moderator only counts for users of THEIR department. A user without a
+    // course (department null) can only be opened by themself or an admin.
+    const isDepartmentModerator =
+      target.department_id !== null &&
+      viewer.moderator_department_id === target.department_id;
+
+    if (!isOwner && !isAdmin && !isDepartmentModerator) {
+      return sendError(res, 403, "FORBIDDEN", "You cannot see this user's comments.");
+    }
+
+    // 3. Their live comments on posts everyone can see, newest first
+    const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
+    const whereSql = `cm.user_id = ?
+      AND cm.deleted_at IS NULL
+      AND p.status = 'approved'
+      AND p.deleted_at IS NULL`;
+
+    const [[{ total }]] = await db.query(
+      `SELECT COUNT(*) AS total
+       FROM comments cm
+       JOIN posts p ON p.id = cm.post_id
+       WHERE ${whereSql}`,
+      [target.id]
+    );
+
+    const [rows] = await db.query(
+      `${COMMENT_SELECT}
+       JOIN posts p ON p.id = cm.post_id
+       WHERE ${whereSql}
+       ORDER BY cm.created_at DESC, cm.id DESC
+       LIMIT ? OFFSET ?`,
+      [target.id, COMMENTS_PAGE_SIZE, (page - 1) * COMMENTS_PAGE_SIZE]
+    );
+
+    // 4. One extra query for the titles of the posts on this page
+    const titles = new Map();
+    if (rows.length > 0) {
+      const postIds = [...new Set(rows.map((row) => row.post_id))];
+      const [postRows] = await db.query("SELECT id, title FROM posts WHERE id IN (?)", [
+        postIds,
+      ]);
+      for (const postRow of postRows) titles.set(postRow.id, postRow.title);
+    }
+
+    res.json({
+      items: rows.map((row) => ({
+        ...formatComment(row),
+        post: { id: row.post_id, title: titles.get(row.post_id) },
+      })),
+      page,
+      pageSize: COMMENTS_PAGE_SIZE,
+      total,
+    });
+  } catch (err) {
+    console.error(err);
+    sendError(res, 500, "SERVER_ERROR", "Something went wrong.");
+  }
+});
+
+const pinSchema = z.object({
+  commentId: z
+    .number("Choose a comment.")
+    .int("Choose a comment.")
+    .positive("Choose a comment."),
+});
+
+// Loads the post for the pin routes and checks that the viewer is its author.
+// Returns the post row, or sends the right error and returns null.
+async function loadPostForPin(req, res) {
+  if (!/^\d+$/.test(req.params.postId)) {
+    sendError(res, 404, "NOT_FOUND", "Post not found.");
+    return null;
+  }
+  const post = await findPostById(Number(req.params.postId));
+  if (!post || post.status !== "approved") {
+    sendError(res, 404, "NOT_FOUND", "Post not found.");
+    return null;
+  }
+  // Only the author of the post. Moderators and admins cannot pin.
+  if (post.author_id !== req.user.id) {
+    sendError(res, 403, "FORBIDDEN", "Only the author of the post can pin a comment.");
+    return null;
+  }
+  return post;
+}
+
+router.put("/posts/:postId/pinned-comment", requireAuth, async (req, res) => {
+  try {
+    const post = await loadPostForPin(req, res);
+    if (!post) return;
+
+    const parsed = pinSchema.safeParse(req.body ?? {});
+    if (!parsed.success) return sendValidationError(res, parsed.error);
+
+    // The comment must be a live comment of THIS post (a reply is fine)
+    const comment = await findCommentById(parsed.data.commentId);
+    if (!comment || comment.post_id !== post.id || comment.deleted_at !== null) {
+      return sendError(res, 400, "VALIDATION_ERROR", "Please fix the highlighted fields.", {
+        commentId: "Choose a comment of this post.",
+      });
+    }
+
+    // Replaces any earlier pin (one column = one pin).
+    // "updated_at = updated_at" keeps the post's own updated_at unchanged, because
+    // the moderators' lists sort by it and pinning must not move the post there.
+    await db.query(
+      "UPDATE posts SET pinned_comment_id = ?, updated_at = updated_at WHERE id = ?",
+      [comment.id, post.id]
+    );
+
+    res.json({ pinnedCommentId: comment.id });
+  } catch (err) {
+    console.error(err);
+    sendError(res, 500, "SERVER_ERROR", "Something went wrong.");
+  }
+});
+
+router.delete("/posts/:postId/pinned-comment", requireAuth, async (req, res) => {
+  try {
+    const post = await loadPostForPin(req, res);
+    if (!post) return;
+
+    await db.query(
+      "UPDATE posts SET pinned_comment_id = NULL, updated_at = updated_at WHERE id = ?",
+      [post.id]
+    );
 
     res.status(204).send();
   } catch (err) {

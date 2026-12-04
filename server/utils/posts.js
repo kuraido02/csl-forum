@@ -5,6 +5,7 @@ const db = require("../db");
 const POST_SELECT = `
   SELECT p.id, p.title, p.body, p.link_url, p.image_url, p.status,
          p.created_at, p.published_at, p.author_id, p.department_id,
+         p.pinned_comment_id,
          o.id   AS org_id,
          o.code AS org_code,
          o.name AS org_name,

@@ -423,6 +423,4 @@ router.get("/:username/posts", requireAuth, async (req, res) => {
   }
 });
 
-router.get("/:username/comments", sendEmptyList);
-
 module.exports = router;
