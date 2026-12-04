@@ -217,4 +217,45 @@ router.patch("/comments/:id", requireAuth, async (req, res) => {
   }
 });
 
+router.delete("/comments/:id", requireAuth, async (req, res) => {
+  try {
+    // 1. The comment must exist and must not be deleted already
+    if (!/^\d+$/.test(req.params.id)) {
+      return sendError(res, 404, "NOT_FOUND", "Comment not found.");
+    }
+    const comment = await findCommentById(Number(req.params.id));
+    if (!comment || comment.deleted_at !== null) {
+      return sendError(res, 404, "NOT_FOUND", "Comment not found.");
+    }
+
+    // 2. Its post must still be visible (same rule as editing)
+    const post = await findPostById(comment.post_id);
+    if (!post || post.status !== "approved") {
+      return sendError(res, 404, "NOT_FOUND", "Comment not found.");
+    }
+
+    // 3. Only the author may delete it here (moderators use their own route, round D)
+    if (comment.author_id !== req.user.id) {
+      return sendError(res, 403, "FORBIDDEN", "You can only delete your own comments.");
+    }
+
+    // 4. Soft delete: the row stays, but it is marked as deleted by its author.
+    //    "deleted_at IS NULL" keeps a double click from deleting it twice.
+    const [result] = await db.query(
+      `UPDATE comments
+       SET deleted_at = NOW(), deleted_by_user_id = ?, deleted_by_role = 'author'
+       WHERE id = ? AND deleted_at IS NULL`,
+      [req.user.id, comment.id]
+    );
+    if (result.affectedRows === 0) {
+      return sendError(res, 404, "NOT_FOUND", "Comment not found.");
+    }
+
+    res.status(204).send();
+  } catch (err) {
+    console.error(err);
+    sendError(res, 500, "SERVER_ERROR", "Something went wrong.");
+  }
+});
+
 module.exports = router;
