@@ -15,8 +15,15 @@ const router = express.Router();
 const MAX_DEPTH = 6;
 const MAX_COMMENTS_PER_POST = 500;
 
+// The comment text: 1 to 2000 characters, spaces trimmed. Used for writing AND editing.
+const commentBodyRule = z
+  .string("Required.")
+  .trim()
+  .min(1, "Required.")
+  .max(2000, "Up to 2000 characters.");
+
 const createCommentSchema = z.object({
-  body: z.string("Required.").trim().min(1, "Required.").max(2000, "Up to 2000 characters."),
+  body: commentBodyRule,
   // parentId is optional: missing or null means a top-level comment
   parentId: z
     .number("Must be a number.")
@@ -146,6 +153,64 @@ router.get("/posts/:postId/comments", requireAuth, async (req, res) => {
       total,
       pinnedCommentId: null, // pinning comes in round B6
     });
+  } catch (err) {
+    console.error(err);
+    sendError(res, 500, "SERVER_ERROR", "Something went wrong.");
+  }
+});
+
+// Editing: only the text can change
+const updateCommentSchema = z.object({ body: commentBodyRule });
+
+router.patch("/comments/:id", requireAuth, async (req, res) => {
+  try {
+    // 1. The comment must exist and must not be deleted
+    if (!/^\d+$/.test(req.params.id)) {
+      return sendError(res, 404, "NOT_FOUND", "Comment not found.");
+    }
+    const comment = await findCommentById(Number(req.params.id));
+    if (!comment || comment.deleted_at !== null) {
+      return sendError(res, 404, "NOT_FOUND", "Comment not found.");
+    }
+
+    // 2. Its post must still be visible. If the post went back to pending
+    //    or was deleted, the comment is hidden too (404, like everyone else).
+    const post = await findPostById(comment.post_id);
+    if (!post || post.status !== "approved") {
+      return sendError(res, 404, "NOT_FOUND", "Comment not found.");
+    }
+
+    // 3. Only the author may edit. The viewer can see the comment, so it is 403.
+    if (comment.author_id !== req.user.id) {
+      return sendError(res, 403, "FORBIDDEN", "You can only edit your own comments.");
+    }
+
+    // 4. Same account check as writing a comment
+    const user = await findFullUserById(req.user.id);
+    if (!user) return sendError(res, 401, "UNAUTHENTICATED", "Please log in.");
+    if (!user.school_verified_at) {
+      return sendError(
+        res,
+        403,
+        "SCHOOL_NOT_VERIFIED",
+        "Your school ID must be verified before you can comment."
+      );
+    }
+
+    // 5. Validate the new text
+    const parsed = updateCommentSchema.safeParse(req.body ?? {});
+    if (!parsed.success) return sendValidationError(res, parsed.error);
+
+    // 6. Save it. "deleted_at IS NULL" makes sure a comment that was deleted
+    //    a moment ago cannot be changed.
+    await db.query("UPDATE comments SET body = ? WHERE id = ? AND deleted_at IS NULL", [
+      parsed.data.body,
+      comment.id,
+    ]);
+
+    // 7. Load it again and send it back
+    const row = await findCommentById(comment.id);
+    res.json({ comment: formatComment(row) });
   } catch (err) {
     console.error(err);
     sendError(res, 500, "SERVER_ERROR", "Something went wrong.");
