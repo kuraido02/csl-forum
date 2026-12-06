@@ -1,10 +1,11 @@
 import "./Comments.css";
 import { useState, useEffect } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import {
   getComments, addComment, updateComment, deleteComment, pinComment, unpinComment,
 } from "./auth";
 import { Author } from "./PostParts";
+import VoteButtons from "./VoteButtons";
 
 const MAX_DEPTH = 6;      // the contract: replies go at most 6 levels deep
 const MAX_LENGTH = 2000;  // the contract: a comment has 1 to 2000 characters
@@ -178,6 +179,13 @@ function CommentItem({ comment, depth, childrenByParent, ctx }) {
 
         {!editing && !confirmDelete && (
           <div className="cm-row">
+            <VoteButtons kind="comments" id={comment.id} small
+          score={comment.score} myVote={comment.myVote}
+          disabledReason={
+            !canWrite ? "Verify your school account to vote."
+            : mine ? "You can't vote on your own comment."
+            : ""
+          } />
             {canWrite && depth < MAX_DEPTH && (
               <button type="button" className="cm-link" onClick={() => setReplying(!replying)}>
                 Reply
@@ -236,6 +244,7 @@ function CommentSection({ post, user }) {
   const [data, setData] = useState({ items: [], total: 0, pinnedCommentId: null });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const { hash } = useLocation();
 
   // Asks the server for the comments. Every change calls this again,
   // so the page always matches the server (total, pin, placeholders).
@@ -253,6 +262,13 @@ function CommentSection({ post, user }) {
   useEffect(() => {
     reload();
   }, [post.id]);
+
+  // The comment icon on a card links to #comments: scroll there once the list is loaded.
+  useEffect(() => {
+    if (!loading && hash === "#comments") {
+      document.getElementById("comments")?.scrollIntoView({ behavior: "smooth" });
+    }
+  }, [loading, hash]);
 
   async function handleNewComment(body) {
     await addComment(post.id, body);
@@ -281,7 +297,7 @@ function CommentSection({ post, user }) {
   const ctx = { user, post, reload };
 
   return (
-    <section className="cm">
+    <section className="cm" id="comments">
       <h2>Comments{data.total > 0 ? " (" + data.total + ")" : ""}</h2>
 
       {user.schoolVerified ? (

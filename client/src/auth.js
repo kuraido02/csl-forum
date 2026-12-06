@@ -336,3 +336,18 @@ export async function pinComment(postId, commentId) {
 export async function unpinComment(postId) {
   await request(`/posts/${postId}/pinned-comment`, { method: "DELETE" });
 }
+
+// Gives a vote. kind = "posts" or "comments"; value = 1 (helpful) or -1 (not helpful).
+// Returns { score, myVote }.
+export async function setVote(kind, id, value) {
+  return request(`/${kind}/${id}/vote`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ value }),
+  });
+}
+
+// Takes your vote back. Returns { score, myVote: null }.
+export async function clearVote(kind, id) {
+  return request(`/${kind}/${id}/vote`, { method: "DELETE" });
+}

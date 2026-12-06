@@ -171,3 +171,26 @@
 .fd-compose:hover { border-color: var(--accent); color: var(--text); }
 
 a.fd-name:hover { text-decoration: underline; }
+
+/* The row under a post: votes and comments */
+.fd-footer {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 10px;
+}
+.fd-comments {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+.fd-comments svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+.fd-comments:hover { color: var(--accent); }

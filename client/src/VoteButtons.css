@@ -1,0 +1,54 @@
+.vb {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-wrap: wrap;
+}
+
+.vb-btn {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.vb-btn:hover { background: var(--bg); color: var(--accent); }
+
+.vb-icon {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* A helpful vote: a lit gold bulb */
+.vb-btn.up.active { color: var(--gold); }
+.vb-btn.up.active .vb-icon path:first-child { fill: var(--gold); }
+
+/* A not-helpful vote: a dim red bulb with the slash */
+.vb-btn.down.active { color: #d64545; }
+.vb-btn.down.active .vb-icon path:first-child { fill: rgba(214, 69, 69, 0.25); }
+
+.vb-score {
+  min-width: 22px;
+  text-align: center;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+/* Cannot vote: looks dim, but is still tappable so it can say why */
+.vb.disabled .vb-btn { opacity: 0.45; }
+
+.vb-message { flex-basis: 100%; color: var(--text-muted); font-size: 12px; }
+
+/* The small version, used on comments */
+.vb.small .vb-btn { width: 26px; height: 26px; }
+.vb.small .vb-icon { width: 16px; height: 16px; }
+.vb.small .vb-score { font-size: 13px; min-width: 18px; }

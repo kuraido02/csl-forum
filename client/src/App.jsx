@@ -21,6 +21,7 @@ import ModerationQueue from "./ModerationQueue";
 import ModerationReview from "./ModerationReview";
 import AdminModerators from "./AdminModerators";
 import UserProfile from "./UserProfile";
+import { UserContext } from "./UserContext";
 
 function App() {
   // "user" is the logged-in user, or null if nobody is logged in.
@@ -40,7 +41,7 @@ function App() {
   if (loading) return <p>Loading...</p>;
 
   return (
-    <>
+    <UserContext.Provider value={user}>
       <Navbar user={user} setUser={setUser} />
       <Routes>
         <Route path="/" element={<Home user={user} />} />
@@ -69,7 +70,7 @@ function App() {
         <Route path="/admin/verifications" element={user && isAdmin(user) ? <AdminVerifications /> : <Navigate to="/" />} />
         <Route path="/admin/moderators" element={user && isAdmin(user) ? <AdminModerators /> : <Navigate to="/" />} />
       </Routes>
-    </>
+    </UserContext.Provider>
   );
 }
 

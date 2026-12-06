@@ -1,6 +1,8 @@
 import "./Home.css"; // the .fd-* styles live here
 import { Link } from "react-router-dom";
 import { fileUrl } from "./auth";
+import { useUser } from "./UserContext";
+import VoteButtons from "./VoteButtons";
 
 // "https://www.youtube.com/watch?v=1" -> "youtube.com"
 export function domainOf(url) {
@@ -39,6 +41,37 @@ export function Author({ author }) {
   );
 }
 
+// The row under a post: the lightbulb votes and the comment count.
+export function PostActions({ post }) {
+  const user = useUser(); // the logged-in user, from App.jsx
+
+  // The backend adds these fields in round C3. Until then, show nothing.
+  if (typeof post.score !== "number") return null;
+
+  const own = Boolean(user) && post.author && post.author.id === user.id;
+  let disabledReason = "";
+  if (!user) disabledReason = "Log in to vote.";
+  else if (!user.schoolVerified) disabledReason = "Verify your school account to vote.";
+  else if (own) disabledReason = "You can't vote on your own post.";
+
+  const count = post.commentCount || 0;
+
+  return (
+    <div className="fd-footer">
+      <VoteButtons kind="posts" id={post.id} score={post.score} myVote={post.myVote}
+        disabledReason={disabledReason} />
+
+      <Link className="fd-comments" to={"/posts/" + post.id + "#comments"}
+        title={count + (count === 1 ? " comment" : " comments")}>
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+          <path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-4 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z" />
+        </svg>
+        <span>{count}</span>
+      </Link>
+    </div>
+  );
+}
+
 // One post in a list (the feed and the profile's Posts tab).
 export function PostCard({ post }) {
   const image = fileUrl(post.imageUrl);
@@ -68,6 +101,8 @@ export function PostCard({ post }) {
           🔗 {domainOf(post.linkUrl)}
         </a>
       )}
+
+      <PostActions post={post} />
     </article>
   );
 }

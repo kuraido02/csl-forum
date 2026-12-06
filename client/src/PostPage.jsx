@@ -1,6 +1,6 @@
 import "./PostPage.css";
 import { useState, useEffect } from "react";
-import { Author, domainOf } from "./PostParts";
+import { Author, PostActions, domainOf } from "./PostParts";
 import { Link, useParams, useNavigate } from "react-router-dom";
 import { getPost, deletePost, fileUrl } from "./auth";
 import CommentSection from "./Comments";
@@ -123,6 +123,8 @@ function PostPage({ user }) {
             🔗 {domainOf(post.linkUrl)}
           </a>
         )}
+
+        {post.status === "approved" && <PostActions post={post} />}
       </article>
 
       {isAuthor && (

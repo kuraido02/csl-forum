@@ -1,4 +1,4 @@
-.cm { margin-top: 8px; }
+.cm { margin-top: 8px; scroll-margin-top: 90px; } /* leaves room for the sticky navbar */
 .cm h2 { margin-bottom: 10px; font-size: 18px; color: var(--text); }
 
 .cm-notice {
@@ -94,3 +94,5 @@
 .cm-error p + p { margin-top: 4px; }
 
 .cm-empty { padding: 20px 0; text-align: center; color: var(--text-muted); }
+
+.cm-row { align-items: center; }
