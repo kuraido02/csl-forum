@@ -1,0 +1,96 @@
+.cm { margin-top: 8px; }
+.cm h2 { margin-bottom: 10px; font-size: 18px; color: var(--text); }
+
+.cm-notice {
+  margin-bottom: 12px;
+  padding: 10px 14px;
+  background: rgba(212, 166, 42, 0.15);
+  border: 1px solid var(--gold);
+  border-radius: 10px;
+  font-size: 14px;
+}
+.cm-notice a, .cm-error a { color: var(--accent); font-weight: 600; }
+
+/* The writing box */
+.cm-form { display: flex; flex-direction: column; gap: 6px; margin: 6px 0 12px; }
+.cm-form textarea {
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  resize: vertical;
+}
+.cm-form textarea:focus { border-color: var(--accent); outline: none; }
+.cm-form-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.cm-form-foot small { color: var(--text-muted); }
+.cm-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.cm-actions .btn { padding: 6px 14px; font-size: 14px; }
+
+/* One comment */
+.cm-comment { padding: 8px 0; }
+.cm-body { margin: 4px 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); }
+.cm-row { display: flex; gap: 14px; flex-wrap: wrap; }
+.cm-link {
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.cm-link:hover { color: var(--accent); }
+.cm-link:disabled { opacity: 0.6; cursor: not-allowed; }
+
+/* Replies: a line on the left. After level 4 there is no more indent. */
+.cm-children { margin-left: 12px; padding-left: 10px; border-left: 2px solid var(--border); }
+.cm-children.flat { margin-left: 0; }
+
+.cm-deleted { padding: 8px 0; color: var(--text-muted); font-style: italic; font-size: 14px; }
+
+.cm-badge {
+  padding: 1px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+.cm-badge.pin { border-color: var(--gold); color: var(--accent); }
+
+/* The pinned block at the top */
+.cm-pinned {
+  margin-bottom: 12px;
+  padding: 10px 14px;
+  background: rgba(212, 166, 42, 0.1);
+  border: 1px solid var(--gold);
+  border-radius: 10px;
+}
+.cm-pinned-label { margin-bottom: 6px; font-size: 13px; font-weight: 700; color: var(--accent); }
+.cm-context {
+  margin: 0 0 6px;
+  padding-left: 10px;
+  border-left: 3px solid var(--border);
+  color: var(--text-muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.cm-confirm { display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+
+.cm-error {
+  margin: 4px 0;
+  padding: 8px 12px;
+  border: 1px solid #d64545;
+  border-radius: 8px;
+  background: rgba(214, 69, 69, 0.12);
+  color: #d64545;
+  font-size: 14px;
+}
+.cm-error p + p { margin-top: 4px; }
+
+.cm-empty { padding: 20px 0; text-align: center; color: var(--text-muted); }

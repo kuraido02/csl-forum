@@ -294,3 +294,45 @@ export async function getUser(username) {
   const data = await request(`/users/${encodeURIComponent(username)}`);
   return data.user;
 }
+
+// All comments of a post: { items (a flat list, oldest first), total, pinnedCommentId }.
+export async function getComments(postId) {
+  return request(`/posts/${postId}/comments`);
+}
+
+// Writes a comment. parentId makes it a reply. Returns the new comment.
+export async function addComment(postId, body, parentId) {
+  const payload = { body };
+  if (parentId) payload.parentId = parentId;
+  const data = await postJson(`/posts/${postId}/comments`, payload);
+  return data.comment;
+}
+
+// Changes the text of your own comment.
+export async function updateComment(id, body) {
+  const data = await request(`/comments/${id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ body }),
+  });
+  return data.comment;
+}
+
+// Deletes your own comment (the server answers 204). Replies stay.
+export async function deleteComment(id) {
+  await request(`/comments/${id}`, { method: "DELETE" });
+}
+
+// The post's author pins one comment (it replaces the old pin).
+export async function pinComment(postId, commentId) {
+  await request(`/posts/${postId}/pinned-comment`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ commentId }),
+  });
+}
+
+// The post's author removes the pin.
+export async function unpinComment(postId) {
+  await request(`/posts/${postId}/pinned-comment`, { method: "DELETE" });
+}

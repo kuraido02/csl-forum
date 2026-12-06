@@ -3,6 +3,7 @@ import { useState, useEffect } from "react";
 import { Author, domainOf } from "./PostParts";
 import { Link, useParams, useNavigate } from "react-router-dom";
 import { getPost, deletePost, fileUrl } from "./auth";
+import CommentSection from "./Comments";
 
 function PostPage({ user }) {
   const { id } = useParams(); // the :id from the address /posts/:id
@@ -177,6 +178,8 @@ function PostPage({ user }) {
           Moderating department: {post.department.code} — {post.department.name}
         </small>
       )}
+
+      {post.status === "approved" && <CommentSection post={post} user={user} />}
     </main>
   );
 }
