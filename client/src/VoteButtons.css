@@ -46,7 +46,7 @@
 /* Cannot vote: looks dim, but is still tappable so it can say why */
 .vb.disabled .vb-btn { opacity: 0.45; }
 
-.vb-message { flex-basis: 100%; color: var(--text-muted); font-size: 12px; }
+.vb-message { margin-left: 6px; max-width: 180px; color: var(--text-muted); font-size: 12px; }
 
 /* The small version, used on comments */
 .vb.small .vb-btn { width: 26px; height: 26px; }

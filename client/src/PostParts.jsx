@@ -45,8 +45,10 @@ export function Author({ author }) {
 export function PostActions({ post }) {
   const user = useUser(); // the logged-in user, from App.jsx
 
-  // The backend adds these fields in round C3. Until then, show nothing.
-  if (typeof post.score !== "number") return null;
+  // The backend adds score and commentCount in round C3. Until then,
+  // the bulbs stay hidden and the comment link shows no number.
+  const hasVotes = typeof post.score === "number";
+  const count = post.commentCount;
 
   const own = Boolean(user) && post.author && post.author.id === user.id;
   let disabledReason = "";
@@ -54,19 +56,19 @@ export function PostActions({ post }) {
   else if (!user.schoolVerified) disabledReason = "Verify your school account to vote.";
   else if (own) disabledReason = "You can't vote on your own post.";
 
-  const count = post.commentCount || 0;
-
   return (
     <div className="fd-footer">
-      <VoteButtons kind="posts" id={post.id} score={post.score} myVote={post.myVote}
-        disabledReason={disabledReason} />
+      {hasVotes && (
+        <VoteButtons kind="posts" id={post.id} score={post.score} myVote={post.myVote}
+          disabledReason={disabledReason} />
+      )}
 
       <Link className="fd-comments" to={"/posts/" + post.id + "#comments"}
-        title={count + (count === 1 ? " comment" : " comments")}>
+        title={typeof count === "number" ? count + (count === 1 ? " comment" : " comments") : "Comments"}>
         <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
           <path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-4 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z" />
         </svg>
-        <span>{count}</span>
+        <span>{typeof count === "number" ? count : "Comments"}</span>
       </Link>
     </div>
   );
