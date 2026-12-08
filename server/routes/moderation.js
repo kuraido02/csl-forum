@@ -10,6 +10,7 @@ const {
   findLatestReviews,
   findDepartmentsById,
 } = require("../utils/posts");
+const { decoratePosts } = require("../utils/decorate");
 const { z } = require("zod");
 const { sendError, sendValidationError } = require("../utils/http");
 
@@ -103,18 +104,16 @@ router.get("/posts", requireAuth, requireModerator, async (req, res) => {
     const reviews = await findLatestReviews(rows.map((row) => row.id));
     const departments = await findDepartmentsById();
 
-    res.json({
-      items: rows.map((row) =>
-        formatPost(row, {
-          summary: true,
-          department: departments.get(row.department_id),
-          review: formatReview(reviews.get(row.id), { includeModerator: true }),
-        })
-      ),
-      page,
-      pageSize: PAGE_SIZE,
-      total,
-    });
+    const items = rows.map((row) =>
+      formatPost(row, {
+        summary: true,
+        department: departments.get(row.department_id),
+        review: formatReview(reviews.get(row.id), { includeModerator: true }),
+      })
+    );
+    await decoratePosts(items, req.user.id, { preview: true });
+
+    res.json({ items, page, pageSize: PAGE_SIZE, total });
   } catch (err) {
     console.error(err);
     sendError(res, 500, "SERVER_ERROR", "Something went wrong.");
@@ -131,12 +130,13 @@ router.get("/posts/:id", requireAuth, requireModerator, async (req, res) => {
     const reviews = await findLatestReviews([row.id]);
     const departments = await findDepartmentsById();
 
-    res.json({
-      post: formatPost(row, {
-        department: departments.get(row.department_id),
-        review: formatReview(reviews.get(row.id), { includeModerator: true }),
-      }),
+    const post = formatPost(row, {
+      department: departments.get(row.department_id),
+      review: formatReview(reviews.get(row.id), { includeModerator: true }),
     });
+    await decoratePosts(post, req.user.id);
+
+    res.json({ post });
   } catch (err) {
     console.error(err);
     sendError(res, 500, "SERVER_ERROR", "Something went wrong.");
@@ -236,12 +236,13 @@ router.patch("/posts/:id", requireAuth, requireModerator, async (req, res) => {
     const reviews = await findLatestReviews([row.id]);
     const departments = await findDepartmentsById();
 
-    res.json({
-      post: formatPost(updatedRow, {
-        department: departments.get(updatedRow.department_id),
-        review: formatReview(reviews.get(row.id), { includeModerator: true }),
-      }),
+    const post = formatPost(updatedRow, {
+      department: departments.get(updatedRow.department_id),
+      review: formatReview(reviews.get(row.id), { includeModerator: true }),
     });
+    await decoratePosts(post, req.user.id);
+
+    res.json({ post });
   } catch (err) {
     console.error(err);
     sendError(res, 500, "SERVER_ERROR", "Something went wrong.");

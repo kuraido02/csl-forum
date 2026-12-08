@@ -12,6 +12,7 @@ const fs = require("fs");
 const path = require("path");
 const { detectImageType, postDir, removePostImage } = require("../utils/images");
 const { postLimiter } = require("../middleware/rateLimiters");
+const { decoratePosts } = require("../utils/decorate");
 
 const router = express.Router();
 
@@ -232,12 +233,9 @@ router.get("/", requireAuth, async (req, res) => {
       [...params, PAGE_SIZE, (page - 1) * PAGE_SIZE]
     );
 
-    res.json({
-      items: rows.map((row) => formatPost(row, { summary: true })),
-      page,
-      pageSize: PAGE_SIZE,
-      total,
-    });
+    const items = rows.map((row) => formatPost(row, { summary: true }));
+    await decoratePosts(items, req.user.id, { preview: true });
+    res.json({ items, page, pageSize: PAGE_SIZE, total });
   } catch (err) {
     console.error(err);
     sendError(res, 500, "SERVER_ERROR", "Something went wrong.");
@@ -283,14 +281,11 @@ router.get("/mine", requireAuth, async (req, res) => {
     // One query for the latest review of every post on this page
     const reviews = await findLatestReviews(rows.map((row) => row.id));
 
-    res.json({
-      items: rows.map((row) =>
-        formatPost(row, { summary: true, review: formatReview(reviews.get(row.id)) })
-      ),
-      page,
-      pageSize: PAGE_SIZE,
-      total,
-    });
+    const items = rows.map((row) =>
+      formatPost(row, { summary: true, review: formatReview(reviews.get(row.id)) })
+    );
+    await decoratePosts(items, req.user.id, { preview: true });
+    res.json({ items, page, pageSize: PAGE_SIZE, total });
   } catch (err) {
     console.error(err);
     sendError(res, 500, "SERVER_ERROR", "Something went wrong.");
@@ -340,7 +335,9 @@ router.get("/:id", requireAuth, async (req, res) => {
       extras.department = deptRows[0];
     }
 
-    res.json({ post: formatPost(row, extras) });
+    const post = formatPost(row, extras);
+    await decoratePosts(post, req.user.id);
+    res.json({ post });
   } catch (err) {
     console.error(err);
     sendError(res, 500, "SERVER_ERROR", "Something went wrong.");

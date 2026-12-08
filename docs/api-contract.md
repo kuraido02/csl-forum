@@ -1,6 +1,6 @@
 # CSL Forum — API Contract (Phase 1 + 2 + 3)
 
-> **Status 2026-12-04: comments (B1 to B4) are built and tested; the pinned-comment endpoints were added to section 8 (rule 11) and are built in round B6.** Older note, 2026-12-02: sections 8–11 (Phase 3) were reviewed in Round A1 and are agreed on paper. NOTHING IS BUILT yet.** Items marked **[DEFAULT]** are proposals Ivan can still change; each one is confirmed in the round that builds it. Reviewed changes in A1: section 2 `DELETE /users/me` now says what happens to comments and votes; section 7 stray backtick removed; section 11 rate limit changed to per minute.
+> **Status 2026-12-08: comment votes (C2) are built; round C3 adds `score`, `myVote`, `commentCount` to every post, real `score`/`myVote` to comments, and `previewComment` to every `PostSummary`.** Earlier note, 2026-12-05: post votes (`PUT` and `DELETE /posts/:id/vote`) are built (round C1); comment votes and the new post fields come in C2 and C3.** Earlier note, 2026-12-04: comments (B1 to B4) are built and tested; the pinned-comment endpoints were added to section 8 (rule 11) and are built in round B6.** Older note, 2026-12-02: sections 8–11 (Phase 3) were reviewed in Round A1 and are agreed on paper. NOTHING IS BUILT yet.** Items marked **[DEFAULT]** are proposals Ivan can still change; each one is confirmed in the round that builds it. Reviewed changes in A1: section 2 `DELETE /users/me` now says what happens to comments and votes; section 7 stray backtick removed; section 11 rate limit changed to per minute.
 
 Shared agreement between **backend (server/)** and **frontend (client/)**.
 If an endpoint changes, update this file in the same pull request.
@@ -132,10 +132,23 @@ If an endpoint changes, update this file in the same pull request.
 }
 ```
 
-- `score`, `myVote` and `commentCount` come with Phase 3 (section 9). `myVote` is `1`, `-1` or `null`.
+- `score`, `myVote` and `commentCount` come with Phase 3 (section 9). `myVote` is `1`, `-1` or `null`; it is always `null` on your own post (you cannot vote on it). `score` is upvotes minus downvotes; `commentCount` counts live (not deleted) comments.
 - `body`, `linkUrl`, `imageUrl` are `null` when not used. A post always has a `title` and at least one of `body`, `linkUrl`, `imageUrl`.
 - `author.course`, `schoolYear` and `yearLevel` are for the hover card on the author's name or picture. They are information only and do not limit what anyone can see.
-- **`PostSummary`** (used in lists) is the same object, but with `excerpt` (first 300 characters of the body) instead of `body`.
+- **`PostSummary`** (used in lists) is the same object, but with `excerpt` (first 300 characters of the body) instead of `body`, and with one extra field, `previewComment`:
+  ```json
+  "previewComment": {
+    "id": 205,
+    "body": "Great explanation, the light switch idea helped me.",
+    "createdAt": "2026-11-12T08:15:00.000Z",
+    "score": 4,
+    "myVote": null,
+    "author": { "id": 12, "username": "ivan_clyd", "displayName": "Ivan Clyd", "avatarUrl": null, "course": null, "schoolYear": "2026-2027", "yearLevel": 2 }
+  }
+  ```
+  - It is **one** comment to show on the homepage card: the **pinned** comment if the post has one (also when the pin is a reply), otherwise the live **top-level** comment with the highest `score` (a tie goes to the oldest). It is `null` when the post has no live comments.
+  - `body` is cut to 200 characters. `author` has the same shape as `comment.author`.
+  - It is in every list (`GET /posts`, `GET /posts/mine`, `GET /users/:username/posts`, the moderation lists). Single posts (`GET /posts/:id`, create, edit) do not have it.
 - Extra fields, only when they apply to the viewer:
   - `review` (to the author and moderators): the latest decision `{ "decision": "rejected", "note": "Please add a source.", "reviewedAt": "..." }`, or `null`.
   - `department` (to moderators and admins): the department responsible, `{ "id": 1, "code": "CS", "name": "..." }`.
@@ -592,7 +605,7 @@ Everything marked **[DEFAULT]** is a proposal. Change it here before the round t
 - `pinned` is `true` for the one comment the post's author pinned (see "Pin a comment" below). A deleted comment (placeholder) is never pinned.
 - `author` has the same shape as the post author (hover card). For a deleted account it is shown as `[deleted]`, like posts.
 - **Placeholder** (a deleted comment that still has replies): `"deleted": true`, `"body": null`, `"author": null`, `"score": 0`, `"myVote": null`, `"pinned": false`. `deletedBy` is `"author"` or `"moderator"` (an admin's deletion also shows as `"moderator"`) so the UI can write "Deleted by the author" or "Removed by a moderator". `id`, `postId`, `parentId` and `createdAt` stay, so the thread keeps its shape.
-- `score` = upvotes minus downvotes. `myVote` is `1`, `-1` or `null` (you have not voted).
+- `score` = upvotes minus downvotes (real values since round C3). `myVote` is `1`, `-1` or `null` (you have not voted; always `null` on your own comment).
 
 ### POST `/posts/:postId/comments` 🔒
 ```json
@@ -684,9 +697,9 @@ One vote per user per item, for **posts and comments**: up (`1`), down (`-1`), o
 Rules:
 1. Same checks as commenting: login and school-verified (`403 SCHOOL_NOT_VERIFIED`).
 2. You can vote only on an **approved, not deleted** post and on **visible comments** (`404` otherwise).
-3. **You cannot vote on your own post or comment:** `403 FORBIDDEN`. **[DEFAULT]**
-4. Voting again with the other value **switches** the vote. Voting again with the same value changes nothing (it is not an error).
-5. **Rate limit:** 200 vote actions per hour per user (`429 RATE_LIMITED`). **[DEFAULT]**
+3. **You cannot vote on your own post or comment:** `403 FORBIDDEN`. (Confirmed by Ivan 2026-12-05.)
+4. **One vote per user per post or comment** (the database enforces it). Voting again with the other value **switches** the vote. Voting again with the same value changes nothing (it is not an error).
+5. **Rate limit:** 200 vote actions per hour per user, voting and removing both count, only successful ones (`429 RATE_LIMITED`). (Confirmed by Ivan 2026-12-05.)
 6. The icon is a frontend decision (the lightbulb idea). The API only knows `1` and `-1`.
 
 ### PUT `/posts/:id/vote` 🔒

@@ -8,6 +8,7 @@ const { findPostById } = require("../utils/posts");
 const { findFullUserById } = require("../utils/users");
 const { sendError, sendValidationError } = require("../utils/http");
 const { commentLimiter } = require("../middleware/rateLimiters");
+const { decorateComments } = require("../utils/decorate");
 
 const router = express.Router();
 
@@ -154,11 +155,12 @@ router.get("/posts/:postId/comments", requireAuth, async (req, res) => {
     const pinnedIsLive =
       pinnedId !== null && kept.some((row) => row.id === pinnedId && row.deleted_at === null);
 
-    res.json({
-      items: kept.map((row) => formatComment(row, { pinned: pinnedIsLive && row.id === pinnedId })),
-      total,
-      pinnedCommentId: pinnedIsLive ? pinnedId : null,
-    });
+    const items = kept.map((row) =>
+      formatComment(row, { pinned: pinnedIsLive && row.id === pinnedId })
+    );
+    await decorateComments(items, req.user.id);
+
+    res.json({ items, total, pinnedCommentId: pinnedIsLive ? pinnedId : null });
   } catch (err) {
     console.error(err);
     sendError(res, 500, "SERVER_ERROR", "Something went wrong.");
@@ -341,15 +343,13 @@ router.get("/users/:username/comments", requireAuth, async (req, res) => {
       for (const postRow of postRows) titles.set(postRow.id, postRow.title);
     }
 
-    res.json({
-      items: rows.map((row) => ({
-        ...formatComment(row),
-        post: { id: row.post_id, title: titles.get(row.post_id) },
-      })),
-      page,
-      pageSize: COMMENTS_PAGE_SIZE,
-      total,
-    });
+    const items = rows.map((row) => ({
+      ...formatComment(row),
+      post: { id: row.post_id, title: titles.get(row.post_id) },
+    }));
+    await decorateComments(items, req.user.id);
+
+    res.json({ items, page, pageSize: COMMENTS_PAGE_SIZE, total });
   } catch (err) {
     console.error(err);
     sendError(res, 500, "SERVER_ERROR", "Something went wrong.");

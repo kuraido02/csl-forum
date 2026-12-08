@@ -40,6 +40,9 @@ function formatPost(row, { summary = false, ...extras } = {}) {
     author: formatAuthor(row),
     createdAt: row.created_at,
     publishedAt: row.published_at,
+    score: Number(row.score ?? 0),
+    myVote: null, // filled in by decoratePosts() when the viewer is known
+    commentCount: Number(row.comment_count ?? 0),
   };
 
   return { ...post, ...extras };

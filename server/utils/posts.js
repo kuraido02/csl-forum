@@ -6,6 +6,8 @@ const POST_SELECT = `
   SELECT p.id, p.title, p.body, p.link_url, p.image_url, p.status,
          p.created_at, p.published_at, p.author_id, p.department_id,
          p.pinned_comment_id,
+         (SELECT COALESCE(SUM(pv.value), 0) FROM post_votes pv WHERE pv.post_id = p.id) AS score,
+         (SELECT COUNT(*) FROM comments cc WHERE cc.post_id = p.id AND cc.deleted_at IS NULL) AS comment_count,
          o.id   AS org_id,
          o.code AS org_code,
          o.name AS org_name,

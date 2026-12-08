@@ -3,7 +3,7 @@ const { formatAuthor } = require("./formatPost");
 // Turns one database row into the `comment` object from the contract.
 // score and myVote come from the votes (Phase 3, round C); until then
 // every comment has score 0 and no vote.
-function formatComment(row, { score = 0, myVote = null, pinned = false } = {}) {
+function formatComment(row, { pinned = false } = {}) {
   // A deleted comment becomes a PLACEHOLDER: no text, no author, no votes.
   // Only its place in the thread (id, parentId, createdAt) is kept.
   if (row.deleted_at !== null) {
@@ -32,8 +32,8 @@ function formatComment(row, { score = 0, myVote = null, pinned = false } = {}) {
     deletedBy: null,
     pinned,
     author: formatAuthor(row),
-    score,
-    myVote,
+    score: Number(row.score ?? 0),
+    myVote: null, // filled in by decorateComments() when the viewer is known
     createdAt: row.created_at,
   };
 }

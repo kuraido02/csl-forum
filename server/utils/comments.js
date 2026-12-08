@@ -6,6 +6,7 @@ const db = require("../db");
 const COMMENT_SELECT = `
   SELECT cm.id, cm.post_id, cm.parent_id, cm.depth, cm.body, cm.created_at,
          cm.deleted_at, cm.deleted_by_role,
+         (SELECT COALESCE(SUM(cv.value), 0) FROM comment_votes cv WHERE cv.comment_id = cm.id) AS score,
          cm.user_id AS author_id,
          u.username AS author_username,
          u.status   AS author_status,

@@ -13,6 +13,7 @@ const { cookieOptions } = require("../utils/cookies");
 const { removePostImage } = require("../utils/images");
 const formatPost = require("../utils/formatPost");
 const { POST_SELECT } = require("../utils/posts");
+const { decoratePosts } = require("../utils/decorate");
 
 const router = express.Router();
 
@@ -359,24 +360,6 @@ router.delete("/me", requireAuth, async (req, res) => {
   }
 });
 
-async function sendEmptyList(req, res) {
-  try {
-    const [rows] = await db.query(
-      `SELECT id FROM users
-       WHERE username = ? AND status <> 'deleted' AND email_verified_at IS NOT NULL
-       LIMIT 1`,
-      [req.params.username]
-    );
-    if (!rows[0]) return sendError(res, 404, "NOT_FOUND", "User not found.");
-
-    const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
-    res.json({ items: [], page, pageSize: 20, total: 0 });
-  } catch (err) {
-    console.error(err);
-    sendError(res, 500, "SERVER_ERROR", "Something went wrong.");
-  }
-}
-
 const PROFILE_POSTS_PAGE_SIZE = 20;
 
 // The Posts tab of a profile: approved posts written by that user, newest published first
@@ -411,8 +394,11 @@ router.get("/:username/posts", requireAuth, async (req, res) => {
       [profileUser.id, PROFILE_POSTS_PAGE_SIZE, (page - 1) * PROFILE_POSTS_PAGE_SIZE]
     );
 
+        const items = rows.map((row) => formatPost(row, { summary: true }));
+    await decoratePosts(items, req.user.id, { preview: true });
+
     res.json({
-      items: rows.map((row) => formatPost(row, { summary: true })),
+      items,
       page,
       pageSize: PROFILE_POSTS_PAGE_SIZE,
       total,
