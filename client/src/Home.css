@@ -194,3 +194,26 @@ a.fd-name:hover { text-decoration: underline; }
   stroke-linejoin: round;
 }
 .fd-comments:hover { color: var(--accent); }
+
+/* One comment shown under a post */
+.fd-preview {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin-top: 8px;
+  padding: 8px 10px;
+  background: var(--bg);
+  border-radius: 10px;
+  color: var(--text);
+  font-size: 14px;
+}
+.fd-preview:hover { background: var(--border); }
+.fd-preview-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;      /* at most 3 lines */
+  line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}

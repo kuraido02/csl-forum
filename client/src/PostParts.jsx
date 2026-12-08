@@ -74,6 +74,25 @@ export function PostActions({ post }) {
   );
 }
 
+// One comment shown under a post in a list. The whole box is one link to the comments.
+function PreviewComment({ post }) {
+  const c = post.previewComment;
+  const who = c.author?.displayName || c.author?.username || "[deleted]";
+  const avatar = fileUrl(c.author?.avatarUrl);
+
+  return (
+    <Link className="fd-preview" to={"/posts/" + post.id + "#comments"}>
+      <span className="fd-avatar">
+        {avatar ? <img src={avatar} alt="" /> : who[0].toUpperCase()}
+      </span>
+      <span className="fd-preview-text">
+        <strong>{who}</strong>{" "}
+        {c.body}{c.body.length >= 200 ? "…" : ""}
+      </span>
+    </Link>
+  );
+}
+
 // One post in a list (the feed and the profile's Posts tab).
 export function PostCard({ post }) {
   const image = fileUrl(post.imageUrl);
@@ -105,6 +124,7 @@ export function PostCard({ post }) {
       )}
 
       <PostActions post={post} />
+      {post.previewComment && <PreviewComment post={post} />}
     </article>
   );
 }
