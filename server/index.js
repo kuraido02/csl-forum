@@ -22,6 +22,7 @@ app.use("/api", require("./routes/comments"));
 app.use("/api", require("./routes/votes"));
 app.use("/api/moderation", require("./routes/moderation"));
 app.use("/api/admin/departments", require("./routes/adminDepartments"));
+app.use("/api/public", require("./routes/public"));
 
 // Test route: checks that the server can talk to MySQL
 app.get("/api/health", async (req, res) => {

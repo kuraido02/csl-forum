@@ -64,6 +64,13 @@ const commentLimiter = makeLimiter({
   message: "You are commenting too fast. Try again in a little while.",
 });
 
+// The public preview: 60 requests per minute per IP address (all requests count).
+const publicLimiter = makeLimiter({
+  windowMinutes: 1,
+  max: 60,
+  message: "Too many requests. Please try again in a minute.",
+});
+
 // Voting: 200 vote actions per hour per user. Adding, switching and removing a
 // vote all count; only successful ones do.
 const voteLimiter = makeLimiter({
@@ -74,4 +81,4 @@ const voteLimiter = makeLimiter({
   message: "You are voting too fast. Try again in a little while.",
 });
 
-module.exports = { loginLimiter, emailLimiter, registerLimiter, postLimiter, commentLimiter, voteLimiter, };
+module.exports = { loginLimiter, emailLimiter, registerLimiter, postLimiter, commentLimiter, voteLimiter, publicLimiter, };

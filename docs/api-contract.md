@@ -1,6 +1,6 @@
 # CSL Forum — API Contract (Phase 1 + 2 + 3)
 
-> **Status 2026-12-08 (evening): round C3 is built and tested; round D (`DELETE /moderation/comments/:id`, section 10) is written, with the department wall decided as the POST's department (decision 17).** Earlier note, 2026-12-08: comment votes (C2) are built; round C3 adds `score`, `myVote`, `commentCount` to every post, real `score`/`myVote` to comments, and `previewComment` to every `PostSummary`.** Earlier note, 2026-12-05: post votes (`PUT` and `DELETE /posts/:id/vote`) are built (round C1); comment votes and the new post fields come in C2 and C3.** Earlier note, 2026-12-04: comments (B1 to B4) are built and tested; the pinned-comment endpoints were added to section 8 (rule 11) and are built in round B6.** Older note, 2026-12-02: sections 8–11 (Phase 3) were reviewed in Round A1 and are agreed on paper. NOTHING IS BUILT yet.** Items marked **[DEFAULT]** are proposals Ivan can still change; each one is confirmed in the round that builds it. Reviewed changes in A1: section 2 `DELETE /users/me` now says what happens to comments and votes; section 7 stray backtick removed; section 11 rate limit changed to per minute.
+> **Status 2026-12-08 (night): round E (`GET /public/posts`, section 11) is written; the public may see the author's `displayName` and course code (decision 18).** Earlier note, 2026-12-08 (evening): round C3 is built and tested; round D (`DELETE /moderation/comments/:id`, section 10) is written, with the department wall decided as the POST's department (decision 17).** Earlier note, 2026-12-08: comment votes (C2) are built; round C3 adds `score`, `myVote`, `commentCount` to every post, real `score`/`myVote` to comments, and `previewComment` to every `PostSummary`.** Earlier note, 2026-12-05: post votes (`PUT` and `DELETE /posts/:id/vote`) are built (round C1); comment votes and the new post fields come in C2 and C3.** Earlier note, 2026-12-04: comments (B1 to B4) are built and tested; the pinned-comment endpoints were added to section 8 (rule 11) and are built in round B6.** Older note, 2026-12-02: sections 8–11 (Phase 3) were reviewed in Round A1 and are agreed on paper. NOTHING IS BUILT yet.** Items marked **[DEFAULT]** are proposals Ivan can still change; each one is confirmed in the round that builds it. Reviewed changes in A1: section 2 `DELETE /users/me` now says what happens to comments and votes; section 7 stray backtick removed; section 11 rate limit changed to per minute.
 
 Shared agreement between **backend (server/)** and **frontend (client/)**.
 If an endpoint changes, update this file in the same pull request.
@@ -768,7 +768,7 @@ The newest approved posts, so a visitor can see what the forum is before registe
   "publishedAt": "2026-11-11T10:30:00.000Z"
 }
 ```
-- **[DEFAULT] privacy:** only `approved` posts. No `body`, `linkUrl` or `imageUrl`, no author `username`, `avatarUrl`, `id`, school year or year level, no `myVote`, and no comments. Guests cannot open a post, a profile or a comment list: `GET /posts/:id` and the others still answer `401`. (Open for the group: showing the author's `displayName` to the public.)
+- **[DEFAULT] privacy:** only `approved` posts. No `body`, `linkUrl` or `imageUrl`, no author `username`, `avatarUrl`, `id`, school year or year level, no `myVote`, and no comments. Guests cannot open a post, a profile or a comment list: `GET /posts/:id` and the others still answer `401`. Showing the author's `displayName` and course code to the public was **confirmed by Ivan on 2026-12-08**. The `excerpt` (first 300 characters of the body) is shown too, as in the example.
 - **[DEFAULT]** `429 RATE_LIMITED` after 60 requests per **minute** per IP address (per minute, not per hour, because many students share one school IP).
 - The frontend shows the cards, and any click leads to the login or register page.
 
@@ -813,6 +813,7 @@ The newest approved posts, so a visitor can see what the forum is before registe
 15. **Guest preview** (`GET /public/posts`) is part of Phase 3 (2026-11-30).
 16. **Pinned comment** (2026-12-03): only the post's author pins; one per post; any comment, top-level or reply.
 17. **Moderator comment deletion** (2026-12-08): decided by the **post's department**, not the comment writer's course. In the reporting phase, reported comments must appear directly in the moderators' report requests (queue of the post's department), where they can delete the comment or dismiss the report.
+18. **Guest preview privacy** (2026-12-08): visitors who are not logged in may see the author's `displayName` and course code, and the `excerpt`, but never `username`, avatar, full body, link, image or comments.
 
 ### Assumptions to confirm (CONFIRMED)
 
