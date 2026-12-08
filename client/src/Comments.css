@@ -98,3 +98,15 @@
 .cm-row { align-items: center; }
 
 .cm-thread { scroll-margin-top: 90px; } /* leaves room for the sticky navbar */
+
+.cm-reason {
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  resize: vertical;
+}
+.cm-reason:focus { border-color: var(--accent); outline: none; }

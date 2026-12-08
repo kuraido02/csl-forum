@@ -3,6 +3,7 @@ import { useState, useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
   getComments, addComment, updateComment, deleteComment, pinComment, unpinComment,
+  removeComment, canModerate, isAdmin,
 } from "./auth";
 import { Author } from "./PostParts";
 import VoteButtons from "./VoteButtons";
@@ -99,6 +100,8 @@ function CommentItem({ comment, depth, childrenByParent, ctx }) {
   const [replying, setReplying] = useState(false);
   const [editing, setEditing] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [removing, setRemoving] = useState(false); // the moderator's "Remove" form is open
+  const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
 
@@ -130,6 +133,14 @@ function CommentItem({ comment, depth, childrenByParent, ctx }) {
   const iAmPostAuthor = post.author && post.author.id === user.id;
   const byPostAuthor = comment.author && post.author && comment.author.id === post.author.id;
 
+  // Moderators and admins can remove other people's comments. A moderator only reaches
+  // posts of their own department: when the post tells us its department and it is not
+  // theirs, the button is hidden. The server has the last word (it answers 404 otherwise).
+  const myDepartmentId = user.moderator?.department?.id;
+  const canRemove =
+    canModerate(user) && !mine &&
+    (isAdmin(user) || !post.department || post.department.id === myDepartmentId);
+
   async function handleReply(body) {
     await addComment(post.id, body, comment.id);
     setReplying(false);
@@ -157,6 +168,26 @@ function CommentItem({ comment, depth, childrenByParent, ctx }) {
     }
   }
 
+  // The moderator's removal. On an error the form stays open, so nothing typed is lost.
+  async function handleRemove() {
+    setError(null);
+    setBusy(true);
+    try {
+      await removeComment(comment.id, reason.trim());
+      setRemoving(false);
+      setReason("");
+      await reload();
+    } catch (err) {
+      setError(
+        err.code === "NOT_FOUND"
+          ? { ...err, message: "This comment can't be removed. It may already be gone, or its post belongs to another department." }
+          : err
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <div className="cm-thread" id={"comment-" + comment.id}>
       <div className="cm-comment">
@@ -177,15 +208,15 @@ function CommentItem({ comment, depth, childrenByParent, ctx }) {
           <p className="cm-body">{comment.body}</p>
         )}
 
-        {!editing && !confirmDelete && (
+        {!editing && !confirmDelete && !removing && (
           <div className="cm-row">
             <VoteButtons kind="comments" id={comment.id} small
-          score={comment.score} myVote={comment.myVote}
-          disabledReason={
-            !canWrite ? "Verify your school account to vote."
-            : mine ? "You can't vote on your own comment."
-            : ""
-          } />
+              score={comment.score} myVote={comment.myVote}
+              disabledReason={
+                !canWrite ? "Verify your school account to vote."
+                : mine ? "You can't vote on your own comment."
+                : ""
+              } />
             {canWrite && depth < MAX_DEPTH && (
               <button type="button" className="cm-link" onClick={() => setReplying(!replying)}>
                 Reply
@@ -207,6 +238,11 @@ function CommentItem({ comment, depth, childrenByParent, ctx }) {
                 {comment.pinned ? "Unpin" : "Pin"}
               </button>
             )}
+            {canRemove && (
+              <button type="button" className="cm-link" onClick={() => setRemoving(true)}>
+                Remove
+              </button>
+            )}
           </div>
         )}
 
@@ -220,6 +256,28 @@ function CommentItem({ comment, depth, childrenByParent, ctx }) {
               </button>
               <button type="button" className="btn outline" disabled={busy}
                 onClick={() => setConfirmDelete(false)}>
+                Cancel
+              </button>
+            </div>
+          </div>
+        )}
+
+        {removing && (
+          <div className="cm-confirm">
+            <span>
+              Remove this comment as a moderator? The text and the author's name are
+              hidden, and the replies stay.
+            </span>
+            <textarea className="cm-reason" rows={2} maxLength={500} value={reason}
+              placeholder="Reason (optional). It is recorded for the moderators, not shown to anyone."
+              onChange={(e) => setReason(e.target.value)} />
+            <div className="cm-actions">
+              <button type="button" className="btn danger" disabled={busy}
+                onClick={handleRemove}>
+                {busy ? "Removing..." : "Yes, remove"}
+              </button>
+              <button type="button" className="btn outline" disabled={busy}
+                onClick={() => { setRemoving(false); setReason(""); }}>
                 Cancel
               </button>
             </div>

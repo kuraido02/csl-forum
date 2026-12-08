@@ -358,3 +358,14 @@ export async function clearVote(kind, id) {
 export async function getUserComments(username, page = 1) {
   return request(`/users/${encodeURIComponent(username)}/comments?page=${page}`);
 }
+
+// A moderator or admin removes a comment under a post of their department.
+// The reason is optional (up to 500 characters). The server answers 204.
+export async function removeComment(id, reason) {
+  const options = { method: "DELETE" };
+  if (reason) {
+    options.headers = { "Content-Type": "application/json" };
+    options.body = JSON.stringify({ reason });
+  }
+  await request(`/moderation/comments/${id}`, options);
+}
