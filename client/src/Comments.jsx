@@ -263,10 +263,13 @@ function CommentSection({ post, user }) {
     reload();
   }, [post.id]);
 
-  // The comment icon on a card links to #comments: scroll there once the list is loaded.
+  // A link like #comments or #comment-12: scroll there once the list is loaded.
   useEffect(() => {
-    if (!loading && hash === "#comments") {
-      document.getElementById("comments")?.scrollIntoView({ behavior: "smooth" });
+    if (!loading && hash) {
+      document.getElementById(hash.slice(1))?.scrollIntoView({
+        behavior: "smooth",
+        block: hash === "#comments" ? "start" : "center",
+      });
     }
   }, [loading, hash]);
 

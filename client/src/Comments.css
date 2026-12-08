@@ -96,3 +96,5 @@
 .cm-empty { padding: 20px 0; text-align: center; color: var(--text-muted); }
 
 .cm-row { align-items: center; }
+
+.cm-thread { scroll-margin-top: 90px; } /* leaves room for the sticky navbar */

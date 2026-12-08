@@ -351,3 +351,10 @@ export async function setVote(kind, id, value) {
 export async function clearVote(kind, id) {
   return request(`/${kind}/${id}/vote`, { method: "DELETE" });
 }
+
+// The comments of one user (login needed). Only the owner, moderators of that
+// user's department, and admins may open it; everyone else gets 403.
+// Returns { items (each with post { id, title }), page, pageSize, total }.
+export async function getUserComments(username, page = 1) {
+  return request(`/users/${encodeURIComponent(username)}/comments?page=${page}`);
+}

@@ -164,3 +164,18 @@ form.profile-card {
   color: #d64545;
   font-size: 14px;
 }
+
+/* A comment in the profile's Comments tab */
+.profile-comment {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 10px;
+  padding: 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.profile-comment p { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); }
+.profile-comment small { color: var(--text-muted); }
+.profile-comment a { color: var(--accent); font-weight: 600; }

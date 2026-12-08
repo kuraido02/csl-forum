@@ -1,12 +1,14 @@
 import "./Profile.css";
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
-import { getUserPosts } from "./auth";
+import { getUserPosts, getUserComments, canModerate } from "./auth";
 import { PostCard } from "./PostParts";
+import { useUser } from "./UserContext";
 
 // user = the person shown. isMe = it is the logged-in person's own profile.
 // loggedIn = the viewer is logged in (the Posts tab needs a login).
 function Profile({ user, isMe = true, loggedIn = true }) {
+  const viewer = useUser(); // the logged-in person looking at this page
   const [tab, setTab] = useState("posts");
 
   // The Posts tab: the list, the page, and the loading state.
@@ -14,6 +16,16 @@ function Profile({ user, isMe = true, loggedIn = true }) {
   const [data, setData] = useState({ items: [], total: 0, pageSize: 20 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+
+  // The Comments tab has its own list, page and states.
+  const [cPage, setCPage] = useState(1);
+  const [cData, setCData] = useState({ items: [], total: 0, pageSize: 20 });
+  const [cLoading, setCLoading] = useState(true);
+  const [cError, setCError] = useState("");
+  const [cForbidden, setCForbidden] = useState(false);
+
+  // Comments are private: the owner, and moderators and admins (the server decides).
+  const canSeeComments = isMe || Boolean(viewer && canModerate(viewer));
 
   // The contract puts display name, bio, avatar and course inside user.profile.
   const profile = user.profile || {};
@@ -37,12 +49,40 @@ function Profile({ user, isMe = true, loggedIn = true }) {
     return () => { cancelled = true; };
   }, [tab, user.username, page, loggedIn]);
 
+  // Loads the comments when the Comments tab is open.
+  useEffect(() => {
+    if (tab !== "comments" || !canSeeComments) return;
+
+    let cancelled = false;
+    setCLoading(true);
+    setCError("");
+    setCForbidden(false);
+
+    getUserComments(user.username, cPage)
+      .then((result) => { if (!cancelled) setCData(result); })
+      .catch((err) => {
+        if (cancelled) return;
+        // A moderator of another department gets 403: that is not an error to show in red.
+        if (err.code === "FORBIDDEN") setCForbidden(true);
+        else setCError(err.message);
+      })
+      .finally(() => { if (!cancelled) setCLoading(false); });
+
+    return () => { cancelled = true; };
+  }, [tab, user.username, cPage, canSeeComments]);
+
   function goToPage(p) {
     setPage(p);
     window.scrollTo({ top: 0 });
   }
 
+  function goToCommentPage(p) {
+    setCPage(p);
+    window.scrollTo({ top: 0 });
+  }
+
   const pages = Math.max(1, Math.ceil(data.total / data.pageSize));
+  const cPages = Math.max(1, Math.ceil(cData.total / cData.pageSize));
 
   return (
     <main className="profile-page">
@@ -83,7 +123,7 @@ function Profile({ user, isMe = true, loggedIn = true }) {
           <button className={tab === "posts" ? "active" : ""} onClick={() => setTab("posts")}>
             Posts{loggedIn && data.total > 0 ? " (" + data.total + ")" : ""}
           </button>
-          {isMe && (
+          {canSeeComments && (
             <button className={tab === "comments" ? "active" : ""} onClick={() => setTab("comments")}>
               Comments
             </button>
@@ -121,7 +161,40 @@ function Profile({ user, isMe = true, loggedIn = true }) {
           </div>
         )}
 
-        {tab === "comments" && isMe && <p className="empty">No comments yet.</p>}
+        {tab === "comments" && canSeeComments && (
+          <div className="profile-posts">
+            {cForbidden && (
+              <p className="empty">You can only see the comments of students in your own department.</p>
+            )}
+            {cError && <p className="error">{cError}</p>}
+            {cLoading && <p className="fd-empty">Loading...</p>}
+
+            {!cLoading && !cForbidden && !cError && cData.items.length === 0 && (
+              <p className="fd-empty">Wala pang comments dito.</p>
+            )}
+
+            {!cLoading && !cForbidden && cData.items.map((c) => (
+              <article className="profile-comment" key={c.id}>
+                <small>
+                  {c.parentId ? "Reply" : "Comment"} on{" "}
+                  <Link to={"/posts/" + c.post.id + "#comment-" + c.id}>{c.post.title}</Link>
+                </small>
+                <p>{c.body}</p>
+                <small>{new Date(c.createdAt).toLocaleDateString()} • 💡 {c.score}</small>
+              </article>
+            ))}
+
+            {!cLoading && !cForbidden && cData.total > cData.pageSize && (
+              <div className="fd-pager">
+                <button className="btn outline" disabled={cPage <= 1}
+                  onClick={() => goToCommentPage(cPage - 1)}>Previous</button>
+                <span>Page {cPage} of {cPages}</span>
+                <button className="btn outline" disabled={cPage >= cPages}
+                  onClick={() => goToCommentPage(cPage + 1)}>Next</button>
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </main>
   );
