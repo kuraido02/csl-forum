@@ -11,4 +11,13 @@ async function getPostScore(postId) {
   return Number(row.score);
 }
 
-module.exports = { getPostScore };
+// The score of a comment: the sum of all its vote values (+1 and -1).
+async function getCommentScore(commentId) {
+  const [[row]] = await db.query(
+    "SELECT COALESCE(SUM(value), 0) AS score FROM comment_votes WHERE comment_id = ?",
+    [commentId]
+  );
+  return Number(row.score);
+}
+
+module.exports = { getPostScore, getCommentScore };
