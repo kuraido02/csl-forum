@@ -249,4 +249,87 @@ router.patch("/posts/:id", requireAuth, requireModerator, async (req, res) => {
   }
 });
 
+// What a moderator may send when deleting a comment. The reason is optional.
+const deleteCommentSchema = z.object({
+  reason: z
+    .string()
+    .trim()
+    .max(500, "Up to 500 characters.")
+    .transform((value) => (value === "" ? null : value))
+    .nullable()
+    .optional(),
+});
+
+// Delete a comment as a moderator or admin (soft delete).
+router.delete("/comments/:id", requireAuth, requireModerator, async (req, res) => {
+  // 1. The id must be a plain number, otherwise there is no such comment
+  if (!/^\d+$/.test(req.params.id)) {
+    return sendError(res, 404, "NOT_FOUND", "Comment not found.");
+  }
+  const commentId = Number(req.params.id);
+
+  let conn;
+  try {
+    // 2. Load the comment together with the post it is under
+    const [rows] = await db.query(
+      `SELECT cm.id, cm.deleted_at,
+              p.id AS post_id, p.department_id, p.deleted_at AS post_deleted_at
+       FROM comments cm
+       JOIN posts p ON p.id = cm.post_id
+       WHERE cm.id = ?`,
+      [commentId]
+    );
+    const comment = rows[0];
+
+    // Missing, already deleted, or its post is deleted: 404
+    if (!comment || comment.deleted_at !== null || comment.post_deleted_at !== null) {
+      return sendError(res, 404, "NOT_FOUND", "Comment not found.");
+    }
+
+    // 3. The department wall: the POST's department decides, not the writer's course.
+    //    Admins pass; for a moderator we answer 404 so they can't tell it exists.
+    if (!req.moderator.isAdmin && comment.department_id !== req.moderator.departmentId) {
+      return sendError(res, 404, "NOT_FOUND", "Comment not found.");
+    }
+
+    // 4. The optional reason ({} when there is no body at all)
+    const parsed = deleteCommentSchema.safeParse(req.body ?? {});
+    if (!parsed.success) return sendValidationError(res, parsed.error);
+    const reason = parsed.data.reason ?? null;
+
+    // 5. Delete the comment and clear the pin together, or neither
+    conn = await db.getConnection();
+    await conn.beginTransaction();
+
+    const [updated] = await conn.query(
+      `UPDATE comments
+       SET deleted_at = NOW(), deleted_by_user_id = ?, deleted_by_role = ?, deleted_reason = ?
+       WHERE id = ? AND deleted_at IS NULL`,
+      [req.user.id, req.moderator.isAdmin ? "admin" : "moderator", reason, comment.id]
+    );
+    if (updated.affectedRows === 0) {
+      // Someone deleted it a moment ago
+      await conn.rollback();
+      return sendError(res, 404, "NOT_FOUND", "Comment not found.");
+    }
+
+    // If this comment was the pinned one, remove the pin.
+    // "updated_at = updated_at" keeps the post where it is in the moderators' lists.
+    await conn.query(
+      `UPDATE posts SET pinned_comment_id = NULL, updated_at = updated_at
+       WHERE id = ? AND pinned_comment_id = ?`,
+      [comment.post_id, comment.id]
+    );
+
+    await conn.commit();
+    res.status(204).send();
+  } catch (err) {
+    if (conn) await conn.rollback();
+    console.error(err);
+    sendError(res, 500, "SERVER_ERROR", "Something went wrong.");
+  } finally {
+    if (conn) conn.release();
+  }
+});
+
 module.exports = router;

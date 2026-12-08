@@ -1,6 +1,6 @@
 # CSL Forum — API Contract (Phase 1 + 2 + 3)
 
-> **Status 2026-12-08: comment votes (C2) are built; round C3 adds `score`, `myVote`, `commentCount` to every post, real `score`/`myVote` to comments, and `previewComment` to every `PostSummary`.** Earlier note, 2026-12-05: post votes (`PUT` and `DELETE /posts/:id/vote`) are built (round C1); comment votes and the new post fields come in C2 and C3.** Earlier note, 2026-12-04: comments (B1 to B4) are built and tested; the pinned-comment endpoints were added to section 8 (rule 11) and are built in round B6.** Older note, 2026-12-02: sections 8–11 (Phase 3) were reviewed in Round A1 and are agreed on paper. NOTHING IS BUILT yet.** Items marked **[DEFAULT]** are proposals Ivan can still change; each one is confirmed in the round that builds it. Reviewed changes in A1: section 2 `DELETE /users/me` now says what happens to comments and votes; section 7 stray backtick removed; section 11 rate limit changed to per minute.
+> **Status 2026-12-08 (evening): round C3 is built and tested; round D (`DELETE /moderation/comments/:id`, section 10) is written, with the department wall decided as the POST's department (decision 17).** Earlier note, 2026-12-08: comment votes (C2) are built; round C3 adds `score`, `myVote`, `commentCount` to every post, real `score`/`myVote` to comments, and `previewComment` to every `PostSummary`.** Earlier note, 2026-12-05: post votes (`PUT` and `DELETE /posts/:id/vote`) are built (round C1); comment votes and the new post fields come in C2 and C3.** Earlier note, 2026-12-04: comments (B1 to B4) are built and tested; the pinned-comment endpoints were added to section 8 (rule 11) and are built in round B6.** Older note, 2026-12-02: sections 8–11 (Phase 3) were reviewed in Round A1 and are agreed on paper. NOTHING IS BUILT yet.** Items marked **[DEFAULT]** are proposals Ivan can still change; each one is confirmed in the round that builds it. Reviewed changes in A1: section 2 `DELETE /users/me` now says what happens to comments and votes; section 7 stray backtick removed; section 11 rate limit changed to per minute.
 
 Shared agreement between **backend (server/)** and **frontend (client/)**.
 If an endpoint changes, update this file in the same pull request.
@@ -570,7 +570,7 @@ Everything marked **[DEFAULT]** is a proposal. Change it here before the round t
 5. A post can hold at most **500 comments** (deleted ones do not count). The 501st gets `409 CONFLICT`. **[DEFAULT]** This is why the list is not paginated.
 6. **The author can edit and delete their own comment.** Editing shows no "edited" marker. **[DEFAULT]**
 7. **Deleting:** the comment is removed **including the author's name**, but the replies under it stay. It is then shown as a **placeholder** (see `deleted` below). A deleted comment with no visible replies simply disappears from the list.
-8. **Moderators and admins can delete inappropriate comments** (section 10). Reporting a comment (users flag it for the moderators) comes later, in the reporting phase.
+8. **Moderators and admins can delete inappropriate comments** (section 10). Reporting a comment (users flag it for the moderators) comes later, in the reporting phase; reported comments go directly to the moderators' report requests (decision 17).
 9. If a user deletes their account, their comments stay and are shown as written by `[deleted]`, the same convention as posts. **[DEFAULT]**
 10. **Rate limit:** 30 new comments per hour per user, only successful ones count (`429 RATE_LIMITED`). Replies count too. **[DEFAULT]**
 11. **Pinning (decided 2026-12-03):** only the **author of the post** can pin or unpin a comment on it. Moderators and admins cannot. **One** pinned comment per post (pinning another one replaces it). **Any** comment can be pinned, top-level or a reply.
@@ -740,9 +740,13 @@ Every `post` and `PostSummary` (feed, post page, my posts, profile Posts tab, mo
 - `204`. The comment becomes a placeholder with `deletedBy: "moderator"` (rule 7). Its replies stay.
 - `403 FORBIDDEN` (not a moderator or admin)
 - `404 NOT_FOUND` (missing, already deleted, or outside your department, so its existence stays private)
-- **Department wall [DEFAULT, to be confirmed in Round D]:** a moderator can delete only comments **written by users registered in a course of their department**, the same rule as the Comments tab. Admins can delete any comment. A comment whose author has no course can be deleted by admins only.
+- **Department wall (decided 2026-12-08):** a moderator can delete a comment only if the **post it is under** is routed to **their department** (`posts.department_id`, chosen from the post author's course). It does not matter who wrote the comment or which course the writer has. Admins can delete any comment. For any other post the answer is `404`.
+- Moderators can open posts of any status in their department, so they can also delete a comment under a post that is back to `pending`. A soft-deleted post answers `404`.
+- If the deleted comment was the post's pinned comment, the pin is removed too.
+- Who deleted it is stored internally (`moderator` or `admin`); the API shows both as `deletedBy: "moderator"`.
 - A moderator may delete their own comment here too, and the author can always use `DELETE /comments/:id`.
-- Moderators find comments through the profile Comments tab (section 8) or on the post page, where the same button is shown to everyone who `canModerate`; the server decides if it is allowed.
+- Moderators find comments on the post page, where the delete button is shown to everyone who `canModerate`; the server decides if it is allowed. (The profile Comments tab only lets them read a person's comments; its rule is separate and unchanged.)
+- **Later (reporting phase):** a reported comment will go straight into the moderators' report queue of the post's department, and they decide there whether to delete it (this same endpoint) or dismiss the report.
 
 ---
 
@@ -808,6 +812,7 @@ The newest approved posts, so a visitor can see what the forum is before registe
 14. **Browsing all comments of one person** is limited to the person, the moderators of their department, and admins (2026-12-01).
 15. **Guest preview** (`GET /public/posts`) is part of Phase 3 (2026-11-30).
 16. **Pinned comment** (2026-12-03): only the post's author pins; one per post; any comment, top-level or reply.
+17. **Moderator comment deletion** (2026-12-08): decided by the **post's department**, not the comment writer's course. In the reporting phase, reported comments must appear directly in the moderators' report requests (queue of the post's department), where they can delete the comment or dismiss the report.
 
 ### Assumptions to confirm (CONFIRMED)
 
