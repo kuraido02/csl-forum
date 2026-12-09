@@ -1,0 +1,50 @@
+.gh-heading {
+  margin: 20px 0 10px;
+  font-size: 18px;
+  color: var(--text);
+}
+
+/* A read-only card: the whole card is a link to the login page */
+.gh-post {
+  display: block;
+  margin-bottom: 10px;
+  padding: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text);
+}
+.gh-post:hover { border-color: var(--accent); }
+.gh-post h2 { margin: 8px 0 6px; font-size: 18px; font-weight: 600; }
+
+.gh-course {
+  padding: 1px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+/* Score and comment count, as plain numbers */
+.gh-stats {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 10px;
+  color: var(--text-muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+.gh-stats span { display: inline-flex; align-items: center; gap: 4px; }
+.gh-stats svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+.gh-more { margin-left: auto; color: var(--accent); }
+
+.gh-cta { margin: 16px 0 24px; }
+
+.feed .fd-actions .btn { display: inline-block; text-align: center; }

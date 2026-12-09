@@ -369,3 +369,10 @@ export async function removeComment(id, reason) {
   }
   await request(`/moderation/comments/${id}`, options);
 }
+
+// A small preview of approved posts for visitors (no login needed).
+// Returns { items } with at most 10 posts. organization = a code like "BSCS", or "" for all.
+export async function getPublicPosts(organization = "") {
+  const query = organization ? "?organization=" + encodeURIComponent(organization) : "";
+  return request("/public/posts" + query);
+}

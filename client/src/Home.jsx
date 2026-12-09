@@ -3,6 +3,7 @@ import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { getPosts, getOrganizations } from "./auth";
 import { PostCard } from "./PostParts";
+import GuestHome from "./GuestHome";
 
 function Home({ user }) {
   const loggedIn = Boolean(user);
@@ -49,24 +50,8 @@ function Home({ user }) {
     window.scrollTo({ top: 0 });
   }
 
-  // Guests: no request is sent, because the server would answer 401.
-  if (!loggedIn) {
-    return (
-      <main className="feed">
-        <Link to="/posts/new"  className="fd-compose">
-          Ano'ng gusto mong i-share? Write a post...
-        </Link>
-          <div className="fd-welcome">
-            <h1>Kumusta! Welcome to TALAVYN</h1>
-            <p>The forum for our school's students and teachers. Log in to read and share posts.</p>
-            <div className="fd-actions">
-              <Link to="/login" className="btn">Log In</Link>
-              <Link to="/signup" className="btn outline">Sign Up</Link>
-            </div>
-          </div>
-      </main>
-    );
-  }
+    // Guests get the read-only preview page.
+  if (!loggedIn) return <GuestHome />;
 
   const pages = Math.max(1, Math.ceil(data.total / data.pageSize));
 

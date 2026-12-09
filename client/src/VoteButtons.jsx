@@ -3,7 +3,7 @@ import { useState, useEffect } from "react";
 import { setVote, clearVote } from "./auth";
 
 // A lightbulb. A dim one with a slash is "not helpful".
-function Bulb({ off }) {
+export function Bulb({ off }) {
   return (
     <svg className="vb-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
       <path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z" />
