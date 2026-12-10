@@ -61,4 +61,36 @@ router.get("/organizations", async (req, res) => {
   }
 });
 
+// One organization, for the header of its page (no login, like the list).
+// The posts themselves come from GET /posts?organization=<code>.
+router.get("/organizations/:code", async (req, res) => {
+  try {
+    const [rows] = await db.query(
+      `SELECT o.id, o.code, o.name, COUNT(p.id) AS post_count
+       FROM organizations o
+       LEFT JOIN posts p
+         ON p.organization_id = o.id
+        AND p.status = 'approved'
+        AND p.deleted_at IS NULL
+       WHERE o.code = ?
+       GROUP BY o.id, o.code, o.name`,
+      [req.params.code]
+    );
+    const org = rows[0];
+    if (!org) return sendError(res, 404, "NOT_FOUND", "Organization not found.");
+
+    res.json({
+      organization: {
+        id: org.id,
+        code: org.code,
+        name: org.name,
+        postCount: Number(org.post_count),
+      },
+    });
+  } catch (err) {
+    console.error(err);
+    sendError(res, 500, "SERVER_ERROR", "Something went wrong.");
+  }
+});
+
 module.exports = router;
