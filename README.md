@@ -11,8 +11,10 @@ A school forum for students and teachers (thesis project).
 
 | Phase | What | Backend | Frontend |
 |---|---|---|---|
-| 1 | User and account foundation (register, login, profiles, school verification) | Done | In progress |
-| 2 | Core posting system, including moderation | Done (tested) | Not started |
+| 1 | User and account foundation (register, login, profiles, school verification) | Done | Done |
+| 2 | Core posting system, including moderation | Done (tested) | Done |
+| 3 | Comments (replies, pin), votes, moderator comment deletion, guest preview | Done (tested) | Done |
+| 4 | Feed and basic discovery (newest and popular feed, organization page, search) | Done (tested) | In progress |
 
 ---
 
@@ -46,7 +48,12 @@ code .
    ```
    & "C:\xampp\mysql\bin\mysql.exe" -u root csl_forum -e "source server/db/migrations/002_phase2_posting_moderation.sql"
    ```
-4. Check: `csl_forum` should contain the 4 Phase 1 tables plus `departments`, `courses`, `organizations`, `department_moderators`, `posts`, and `post_reviews`.
+4. Apply the Phase 3 migrations **once each, in this order** (comments, votes and the pinned comment). Take a fresh backup first, and never run them a second time:
+   ```
+   & "C:\xampp\mysql\bin\mysql.exe" -u root csl_forum -e "source server/db/migrations/003_phase3_comments_votes.sql"
+   & "C:\xampp\mysql\bin\mysql.exe" -u root csl_forum -e "source server/db/migrations/004_pinned_comment.sql"
+   ```
+5. Check: `csl_forum` should contain the 4 Phase 1 tables plus `departments`, `courses`, `organizations`, `department_moderators`, `posts`, `post_reviews`, `comments`, `post_votes`, and `comment_votes` (13 tables), and the `posts` table has a `pinned_comment_id` column.
 
 The migration adds placeholder course, department, and organization names. Replace those with the official school names before production use. Existing profile `program` values are kept but are no longer used by the API. Accounts created before Phase 2 have no course; they choose one in their profile (`PATCH /api/users/me`) before they can post.
 
@@ -123,7 +130,7 @@ csl-forum/
 │   │   ├── schema.sql     Phase 1 tables
 │   │   └── migrations/    Later database changes (run each one once, in order)
 │   ├── middleware/    requireAuth, requireAdmin, requireModerator, rate limiters
-│   ├── routes/        auth, users, verification, reference, posts, moderation, adminDepartments
+│   ├── routes/        auth, users, verification, reference, posts, comments, votes, moderation, adminDepartments, public, search
 │   ├── scripts/       makeAdmin.js
 │   ├── utils/         helpers (errors, emails, tokens, cookies, posts, images, ...)
 │   ├── uploads/       Uploaded avatars and post images (created automatically, not in Git)
@@ -142,6 +149,10 @@ csl-forum/
 - Creating or editing a post with an image is a **multipart form** (field name `image`), not JSON. Do not set the `Content-Type` header yourself; the browser adds it with the boundary.
 - Three things are separate: the author's **course** (chosen at registration), the post's **organization tag** (chosen by the author, can be corrected by a moderator) and the **moderating department** (chosen by the server from the author's course). The frontend never sends a department.
 - In development, React can run an effect twice. The verify-email page may call the API twice with the same token; the second call returns `410`, which should not show an error after the first one succeeded.
+- Posts and comments carry `score`, `myVote` and `commentCount`. Homepage cards also carry `previewComment` (one comment to show under the card). Voting on your own post or comment is refused (`403`).
+- The homepage feed has two orders: `GET /api/posts` (newest first, the default) and `GET /api/posts?sort=popular` (best score among posts published in the last 7 days). The organization feed is the same call with `?organization=BSCS`.
+- Search needs a login: `GET /api/search/posts?q=`, `/search/users?q=` and `/search/organizations?q=`. Visitors who are not logged in only get `GET /api/public/posts` (a short preview).
+- Post image files are served without login: anyone with the exact URL can open them. Do not upload anything private.
 - You can build pages with fake data first, using the example responses in the contract, and connect to the real server later.
 
 ## Testing the API without the UI
@@ -176,4 +187,5 @@ Then open a pull request on GitHub. Rules:
 | CORS error in the browser | Use `http://localhost:5173`, and check `CLIENT_URL` in `server/.env` |
 | `429 RATE_LIMITED` | Too many attempts. Wait a few minutes, or restart the server to reset the counters |
 | `npm audit` warns about vulnerabilities | Safe to ignore for now. Do not run `npm audit fix --force` |
-| `.env` changes have no effect | Restart the server. Nodemon only restarts on code changes | 
+| `.env` changes have no effect | Restart the server. Nodemon only restarts on code changes |
+| MySQL will not start, or the server answers 500 / `ECONNRESET` | Stop MySQL cleanly, never with the XAMPP Stop button. Use `& "C:\xampp\mysql\bin\mysqladmin.exe" -u root shutdown`, then Start again in XAMPP |
