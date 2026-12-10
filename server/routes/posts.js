@@ -196,10 +196,24 @@ router.post("/", requireAuth, postLimiter, readPostForm, async (req, res) => {
 
 const PAGE_SIZE = 20;
 
+// The homepage can be sorted two ways. "new" is the default.
+const FEED_SORTS = ["new", "popular"];
+// "popular" only looks at posts published in the last 7 days (group decision 2026-12-10)
+const POPULAR_DAYS = 7;
+
 // The homepage list: approved posts from everyone, newest published first
 router.get("/", requireAuth, async (req, res) => {
   try {
     const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
+
+    // ?sort=new (default) or ?sort=popular
+    const sort =
+      req.query.sort === undefined || req.query.sort === "" ? "new" : req.query.sort;
+    if (!FEED_SORTS.includes(sort)) {
+      return sendError(res, 400, "VALIDATION_ERROR", "Please fix the highlighted fields.", {
+        sort: "Use new or popular.",
+      });
+    }
 
     const where = ["p.status = 'approved'", "p.deleted_at IS NULL"];
     const params = [];
@@ -218,6 +232,12 @@ router.get("/", requireAuth, async (req, res) => {
       where.push("p.organization_id = ?");
       params.push(orgRows[0].id);
     }
+    
+    // Popular only covers posts published in the last 7 days.
+    // POPULAR_DAYS is our own number, never taken from the request.
+    if (sort === "popular") {
+      where.push(`p.published_at >= NOW() - INTERVAL ${POPULAR_DAYS} DAY`);
+    }
     const whereSql = where.join(" AND ");
 
     const [[{ total }]] = await db.query(
@@ -225,10 +245,16 @@ router.get("/", requireAuth, async (req, res) => {
       params
     );
 
+    // Fixed text from our own code, never from the client
+    const orderSql =
+      sort === "popular"
+        ? "score DESC, comment_count DESC, p.published_at DESC, p.id DESC"
+        : "p.published_at DESC, p.id DESC";
+
     const [rows] = await db.query(
       `${POST_SELECT}
        WHERE ${whereSql}
-       ORDER BY p.published_at DESC, p.id DESC
+       ORDER BY ${orderSql}
        LIMIT ? OFFSET ?`,
       [...params, PAGE_SIZE, (page - 1) * PAGE_SIZE]
     );
