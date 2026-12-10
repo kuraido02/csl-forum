@@ -71,6 +71,14 @@ const publicLimiter = makeLimiter({
   message: "Too many requests. Please try again in a minute.",
 });
 
+// Search: 60 searches per minute per logged-in user (every request counts).
+const searchLimiter = makeLimiter({
+  windowMinutes: 1,
+  max: 60,
+  perUser: true,
+  message: "Too many searches. Please try again in a minute.",
+});
+
 // Voting: 200 vote actions per hour per user. Adding, switching and removing a
 // vote all count; only successful ones do.
 const voteLimiter = makeLimiter({
@@ -81,4 +89,4 @@ const voteLimiter = makeLimiter({
   message: "You are voting too fast. Try again in a little while.",
 });
 
-module.exports = { loginLimiter, emailLimiter, registerLimiter, postLimiter, commentLimiter, voteLimiter, publicLimiter, };
+module.exports = { loginLimiter, emailLimiter, registerLimiter, postLimiter, commentLimiter, voteLimiter, publicLimiter, searchLimiter, };
