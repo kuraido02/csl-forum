@@ -1,6 +1,6 @@
 # CSL Forum — API Contract (Phase 1 + 2 + 3)
 
-> **Status 2026-12-08 (night): round E (`GET /public/posts`, section 11) is written; the public may see the author's `displayName` and course code (decision 18).** Earlier note, 2026-12-08 (evening): round C3 is built and tested; round D (`DELETE /moderation/comments/:id`, section 10) is written, with the department wall decided as the POST's department (decision 17).** Earlier note, 2026-12-08: comment votes (C2) are built; round C3 adds `score`, `myVote`, `commentCount` to every post, real `score`/`myVote` to comments, and `previewComment` to every `PostSummary`.** Earlier note, 2026-12-05: post votes (`PUT` and `DELETE /posts/:id/vote`) are built (round C1); comment votes and the new post fields come in C2 and C3.** Earlier note, 2026-12-04: comments (B1 to B4) are built and tested; the pinned-comment endpoints were added to section 8 (rule 11) and are built in round B6.** Older note, 2026-12-02: sections 8–11 (Phase 3) were reviewed in Round A1 and are agreed on paper. NOTHING IS BUILT yet.** Items marked **[DEFAULT]** are proposals Ivan can still change; each one is confirmed in the round that builds it. Reviewed changes in A1: section 2 `DELETE /users/me` now says what happens to comments and votes; section 7 stray backtick removed; section 11 rate limit changed to per minute.
+> **Status 2026-12-10: Phase 3 is complete and cycle-tested with the frontend. Phase 4 (sections 12 and 13: feed sorting, organization page, search) is agreed on paper (Round A1 done); nothing of it is built yet.** Earlier note, 2026-12-08 (night): round E (`GET /public/posts`, section 11) is written; the public may see the author's `displayName` and course code (decision 18).** Earlier note, 2026-12-08 (evening): round C3 is built and tested; round D (`DELETE /moderation/comments/:id`, section 10) is written, with the department wall decided as the POST's department (decision 17).** Earlier note, 2026-12-08: comment votes (C2) are built; round C3 adds `score`, `myVote`, `commentCount` to every post, real `score`/`myVote` to comments, and `previewComment` to every `PostSummary`.** Earlier note, 2026-12-05: post votes (`PUT` and `DELETE /posts/:id/vote`) are built (round C1); comment votes and the new post fields come in C2 and C3.** Earlier note, 2026-12-04: comments (B1 to B4) are built and tested; the pinned-comment endpoints were added to section 8 (rule 11) and are built in round B6.** Older note, 2026-12-02: sections 8–11 (Phase 3) were reviewed in Round A1 and are agreed on paper. NOTHING IS BUILT yet.** Items marked **[DEFAULT]** are proposals Ivan can still change; each one is confirmed in the round that builds it. Reviewed changes in A1: section 2 `DELETE /users/me` now says what happens to comments and votes; section 7 stray backtick removed; section 11 rate limit changed to per minute.
 
 Shared agreement between **backend (server/)** and **frontend (client/)**.
 If an endpoint changes, update this file in the same pull request.
@@ -421,6 +421,8 @@ The five organization tags (academic classifications for posts). Login not requi
 | `pending`, `rejected` | The author, the moderators of the post's department, and admins. Everyone else gets `404` |
 | deleted | Nobody (`404`) |
 
+**Note on images (checked 2026-12-10 in a private window):** post image files under `/uploads/posts/...` are served **without login**. Anyone who knows the exact URL can open the image, also the image of a post that is still `pending` or `rejected`. The file names (`<postId>-<timestamp>.<ext>`) are hard to guess and the API only gives the URL to people who can see the post. Never put secrets in post images.
+
 ### POST `/posts` 🔒
 `multipart/form-data` (use `FormData`, even with no image).
 
@@ -438,7 +440,7 @@ The five organization tags (academic classifications for posts). Login not requi
 - `429 RATE_LIMITED` (more than 10 new posts in one hour per user; only successful posts count)
 
 ### GET `/posts?organization=BSCS&page=1` 🔒
-The homepage list: approved posts from everyone, newest published first.
+The homepage list: approved posts from everyone, newest published first. **Phase 4 adds `?sort=popular` (section 12).**
 - `organization` (optional) is an organization `code`. Without it, all approved posts are listed. An unknown code returns `400`.
 - `200` → `{ "items": [ ...PostSummary ], "page": 1, "pageSize": 20, "total": 57 }`
 
@@ -773,6 +775,62 @@ The newest approved posts, so a visitor can see what the forum is before registe
 - The frontend shows the cards, and any click leads to the login or register page.
 
 ---
+## 12. Feed: newest and popular (Phase 4)
+
+Group decision (2026-12-10): the feed is **newest first** (what exists today, stays the default) **plus a "popular" order**.
+
+### GET `/posts?sort=new|popular&organization=BSCS&page=1` 🔒  *(extends section 5)*
+- `sort` is optional: `new` (default, newest published first, exactly as today) or `popular`. Anything else is `400` with `fields.sort`.
+- **`popular` order (decided 2026-12-10):** it covers **only the last 7 days**: only posts **published** in the last 7 days (a rolling window, `publishedAt` counted from now) are listed, and `total` counts only those. Inside the window: highest `score` first (upvotes minus downvotes, all time), a tie goes to the post with more `commentCount`, then the newest published, then the higher id. Same kind of posts as the normal feed (approved, not deleted). A post with a negative score comes after posts with 0. In a quiet week the list can be short or empty; the frontend shows an empty state and can offer `sort=new`.
+- `sort` works together with `organization` and `page`. **The organization feed is this same list with `?organization=<code>`**; there is no separate endpoint for it.
+- The answer is the same as before: `{ "items": [ ...PostSummary ], "page": 1, "pageSize": 20, "total": 57 }`.
+
+### GET `/organizations/:code` *(login not required, like `GET /organizations`)* **[DEFAULT]**
+For the header of an organization page (the feed itself is the call above).
+- `200` → `{ "organization": { "id": 1, "code": "BSCS", "name": "BS Computer Science", "postCount": 12 } }` (`postCount` = approved, not deleted posts)
+- `404 NOT_FOUND` (unknown code)
+
+---
+
+## 13. Search (Phase 4)
+
+Basic search only. Date, author and category filters, suggestions and full-text indexing are Phase 11.
+
+**Rules [DEFAULT]**
+1. **Login required** (guests only get the preview, section 11). `429 RATE_LIMITED` after 60 searches per minute per user.
+2. `q` is required, trimmed, **2 to 100 characters** (`400` with `fields.q`). The search is **case-insensitive** and matches text **anywhere** inside a word or phrase. Characters like `%` and `_` are treated as plain text.
+3. A `q` with several words matches items that contain **all** the words (any order, at most 5 words are used).
+4. Results never include anything the viewer could not open normally (no pending, rejected or deleted posts; no deleted or email-unverified users).
+
+### GET `/search/posts?q=binary&sort=relevance|new&organization=BSCS&page=1` 🔒
+Looks in the **title and body** of approved, not deleted posts (not in links, not in comments).
+- **Title matches come first (decided 2026-12-10).** `sort` is `relevance` (default) or `new`:
+  - `relevance`: posts whose **title** contains the search words first, then posts that only match in the **body**; inside each group, newest published first.
+  - `new`: all matches, newest published first.
+  - `popular` is not available in search (its 7-day window would hide older results): `400` with `fields.sort`.
+- `organization` works as in section 12 (`400` for an unknown code).
+- `200` → `{ "items": [ ...PostSummary ], "page": 1, "pageSize": 20, "total": 3, "q": "binary" }`
+
+### GET `/search/users?q=ivan&page=1` 🔒
+Looks in `username` and `displayName` of active, email-verified users (the same users whose public profile exists).
+- `200`
+```json
+{
+  "items": [
+    { "id": 12, "username": "ivan_clyd", "displayName": "Ivan Clyd", "avatarUrl": null, "role": "student",
+      "course": { "id": 1, "code": "BSCS", "name": "BS Computer Science" } }
+  ],
+  "page": 1, "pageSize": 20, "total": 1, "q": "ivan"
+}
+```
+- Sorted by `displayName`, then `username`. `course` is `null` if the user has none. No email, school ID, year or level.
+
+### GET `/search/organizations?q=comp` 🔒
+Looks in the `code` and `name` of the five organizations. No paging.
+- `200` → `{ "items": [ { "id": 1, "code": "BSCS", "name": "BS Computer Science", "postCount": 12 } ], "q": "comp" }`
+
+---
+
 ## Frontend pages this contract supports
 
 | Page | Route | Endpoints |
@@ -786,6 +844,8 @@ The newest approved posts, so a visitor can see what the forum is before registe
 | Edit profile / settings | `/settings` | `PATCH /users/me`, `GET /courses`, avatar, `change-password`, `DELETE /users/me` |
 | Get verified | `/settings/verification` | `POST /verification-requests`, `GET /verification-requests/me` |
 | Homepage (all approved posts, filter by organization) | `/` | `GET /posts`, `GET /organizations`, vote endpoints |
+| Organization page | `/organizations/:code` | `GET /organizations/:code`, `GET /posts?organization=...&sort=...` |
+| Search results | `/search?q=` | `GET /search/posts`, `GET /search/users`, `GET /search/organizations` |
 | Guest preview (not logged in) | `/` when logged out | `GET /public/posts` |
 | Post detail | `/posts/:id` | `GET /posts/:id`, `GET` and `POST /posts/:postId/comments`, `PATCH` and `DELETE /comments/:id`, `PUT` and `DELETE /posts/:postId/pinned-comment`, votes, `DELETE /moderation/comments/:id` |
 | New / edit post | `/posts/new`, `/posts/:id/edit` | `POST /posts`, `PATCH /posts/:id`, `GET /organizations` |
@@ -814,6 +874,7 @@ The newest approved posts, so a visitor can see what the forum is before registe
 16. **Pinned comment** (2026-12-03): only the post's author pins; one per post; any comment, top-level or reply.
 17. **Moderator comment deletion** (2026-12-08): decided by the **post's department**, not the comment writer's course. In the reporting phase, reported comments must appear directly in the moderators' report requests (queue of the post's department), where they can delete the comment or dismiss the report.
 18. **Guest preview privacy** (2026-12-08): visitors who are not logged in may see the author's `displayName` and course code, and the `excerpt`, but never `username`, avatar, full body, link, image or comments.
+19. **Feed order** (2026-12-10, group): newest first stays the default; "popular" is the second order (`?sort=popular`) and covers only the last 7 days. Search puts title matches first.
 
 ### Assumptions to confirm (CONFIRMED)
 
