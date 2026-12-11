@@ -30,13 +30,12 @@ function Navbar({ user, setUser }) {
         </div>
 
         <div className="tv-actions">
-          {user && <Link to="/posts/new" className="tv-pill">+ New post</Link>}
             <button
               className="tv-icon-btn"
               onClick={toggleTheme}
               aria-label="Switch between light and dark mode"
             >
-              {theme === "light" ? "🌙" : "☀️"}
+              {theme === "light" ? "🌑" : "☀️"}
             </button>
 
           {!user && (

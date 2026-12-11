@@ -6,7 +6,7 @@
   --gold: #d4a62a;
 
   /* Neutrals (from DESIGN.md) */
-  --canvas: #ffffff;       /* the page */
+  --canvas: #f1f4f7;       /* the page */
   --surface: #ffffff;      /* cards */
   --bg: #f1f4f7;          /* soft fill inside cards and on hover */
   --text: #1c1e21;
