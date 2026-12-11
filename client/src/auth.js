@@ -383,3 +383,23 @@ export async function getOrganization(code) {
   const data = await request(`/organizations/${encodeURIComponent(code)}`);
   return data.organization;
 }
+
+// Searches approved posts (title and text). sort = "relevance" (title matches first) or "new".
+// Returns { items (PostSummary), page, pageSize, total, q }. Needs a login.
+export async function searchPosts(q, sort = "relevance", page = 1, organization = "") {
+  const params = new URLSearchParams({ q, sort, page });
+  if (organization) params.set("organization", organization);
+  return request("/search/posts?" + params.toString());
+}
+
+// Searches people by username and display name. Returns { items, page, pageSize, total, q }.
+export async function searchUsers(q, page = 1) {
+  const params = new URLSearchParams({ q, page });
+  return request("/search/users?" + params.toString());
+}
+
+// Searches the five organization tags. No paging. Returns { items, q }.
+export async function searchOrganizations(q) {
+  const params = new URLSearchParams({ q });
+  return request("/search/organizations?" + params.toString());
+}

@@ -1,40 +1,47 @@
 import "./SearchBar.css";
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useUser } from "./UserContext";
 
-const items = [
-  
-  "React.js", 
-  "JavaScript", 
-  "HTML", 
-  "CSS", 
-  "Node.js", 
-  "Express.js", 
-  "MongoDB"
-
-];
-
+// The search field in the navbar. It does not search by itself:
+// it sends you to the results page, /search?q=...
 function SearchBar() {
-  const [search, setSearch] = useState("");
+  const user = useUser(); // the logged-in user, or null
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [value, setValue] = useState("");
 
-  const results = items.filter((item) =>
-    item.toLowerCase().includes(search.toLowerCase())
-  );
+  // On the results page, show the current search in the box.
+  useEffect(() => {
+    if (location.pathname === "/search") {
+      setValue(new URLSearchParams(location.search).get("q") || "");
+    }
+  }, [location.pathname, location.search]);
+
+  // Search needs a login, so a visitor gets a link to the login page instead.
+  if (!user) {
+    return <Link to="/login" className="search-guest">Log in to search</Link>;
+  }
+
+  function handleSubmit(e) {
+    e.preventDefault();
+    const q = value.trim();
+    if (q.length < 2) return; // the contract: 2 to 100 characters
+    navigate("/search?q=" + encodeURIComponent(q));
+  }
 
   return (
-    <div className="search">
-      <input
-        placeholder="Search"
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-      />
-      {search && (
-        <div className="search-results">
-          {results.length > 0
-            ? results.map((item) => <div key={item}>{item}</div>)
-            : <div>No results found.</div>}
-        </div>
-      )}
-    </div>
+    <form className="search" role="search" onSubmit={handleSubmit}>
+      <input type="search" placeholder="Search posts, people and tags" aria-label="Search"
+        value={value} minLength={2} maxLength={100}
+        onChange={(e) => setValue(e.target.value)} />
+      <button type="submit" className="search-btn" aria-label="Search">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+          <circle cx="11" cy="11" r="7" />
+          <path d="M20 20l-3.5-3.5" />
+        </svg>
+      </button>
+    </form>
   );
 }
 

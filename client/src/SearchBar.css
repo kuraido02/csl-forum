@@ -1,23 +1,36 @@
-/* The wrapper in Navbar controls the width; this just anchors the dropdown */
 .search { position: relative; width: 100%; }
 
-.search-results {
-  position: absolute;
-  top: 46px;
-  left: 0;
-  right: 0;
-  z-index: 60;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  overflow: hidden;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
-}
+/* Room on the right for the magnifier button.
+   (The pill shape and height come from Navbar.css; this is more specific so it wins.) */
+.tv-search .search input { padding: 0 44px 0 18px; }
 
-.search-results div {
-  padding: 10px 14px;
-  color: var(--text);
+.search-btn {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--text-muted);
   cursor: pointer;
 }
+.search-btn svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.search-btn:hover { color: var(--accent); }
 
-.search-results div:hover { background: var(--bg); }
+/* For visitors: a pill that leads to the login page */
+.search-guest {
+  display: flex;
+  align-items: center;
+  height: 40px;
+  padding: 0 18px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.15);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+}
