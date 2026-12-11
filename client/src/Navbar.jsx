@@ -63,6 +63,7 @@ function Navbar({ user, setUser }) {
 
               {menuOpen && (
                 <div className="tv-dropdown" onClick={() => setMenuOpen(false)}>
+                  <Link to="/posts/new">New post</Link>
                   <Link to="/profile">My Profile</Link>
                   <Link to="/my-posts">My Posts</Link>
                   <Link to="/edit-profile">Edit Profile</Link>

@@ -32,7 +32,7 @@ function SearchBar() {
 
   return (
     <form className="search" role="search" onSubmit={handleSubmit}>
-      <input type="search" placeholder="Search posts, people and tags" aria-label="Search"
+      <input type="search" placeholder="Search TALAVYN" aria-label="Search"
         value={value} minLength={2} maxLength={100}
         onChange={(e) => setValue(e.target.value)} />
       <button type="submit" className="search-btn" aria-label="Search">

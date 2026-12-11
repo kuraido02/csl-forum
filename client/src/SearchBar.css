@@ -22,9 +22,9 @@
 .search-btn svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 .search-btn:hover { color: var(--accent); }
 
-/* For visitors: a pill that leads to the login page */
+/* For visitors: a pill that leads to the login page (wide screens only) */
 .search-guest {
-  display: flex;
+  display: none;
   align-items: center;
   height: 40px;
   padding: 0 18px;
@@ -33,4 +33,7 @@
   color: #fff;
   font-size: 14px;
   font-weight: 600;
+}
+@media (min-width: 768px) {
+  .search-guest { display: flex; }
 }

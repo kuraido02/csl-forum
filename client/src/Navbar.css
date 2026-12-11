@@ -7,28 +7,24 @@
   border-bottom: 3px solid var(--gold);
 }
 
-/* flex-wrap lets the search bar drop to its own row on phones */
+/* One row on every screen size: logo | search | buttons */
 .tv-nav-inner {
   max-width: 960px;
   margin: 0 auto;
-  padding: 12px 16px;
+  padding: 10px 16px;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 8px 12px;
+  gap: 10px;
 }
 
-.tv-logo { display: flex; align-items: center; margin-right: auto; }
+.tv-logo { flex: none; display: flex; align-items: center; }
 .tv-logo img { width: auto; }
-.tv-logo-mark { display: block; height: 36px; }
-.tv-logo-full { display: none; height: 30px; }
+.tv-logo-mark { display: block; height: 36px; }  /* phones: the T */
+.tv-logo-full { display: none; height: 30px; }   /* wide screens: the wordmark */
 
-.tv-actions { display: flex; align-items: center; gap: 10px; }
-
-/* Phone: search takes the full second row (order: 3 puts it last) */
-.tv-search { order: 3; flex: 1 1 100%; }
-
-/* The search field is a 40px pill */
+/* The search takes all the free space between the logo and the buttons.
+   min-width: 0 lets it shrink on small phones instead of pushing the buttons out. */
+.tv-search { flex: 1 1 auto; min-width: 0; }
 .tv-search input {
   height: 40px;
   padding: 0 18px;
@@ -36,6 +32,8 @@
   border-radius: var(--radius-pill);
   font-size: 14px;
 }
+
+.tv-actions { flex: none; display: flex; align-items: center; gap: 10px; margin-left: auto; }
 
 /* Buttons and links */
 .tv-icon-btn {
@@ -89,7 +87,7 @@
   color: var(--text);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  box-shadow: rgba(20, 22, 26, 0.3) 0 1px 4px 0; /* DESIGN.md: the one floating-panel shadow */
+  box-shadow: rgba(20, 22, 26, 0.3) 0 1px 4px 0;
 }
 .tv-dropdown a,
 .tv-dropdown button {
@@ -105,11 +103,11 @@
 .tv-dropdown a:hover,
 .tv-dropdown button:hover { background: var(--bg); }
 
-/* Tablet and desktop (768px, like DESIGN.md): wordmark and everything on one row */
+/* Tablet and desktop (768px): the wordmark, and the search centered */
 @media (min-width: 768px) {
-  .tv-logo { margin-right: 0; }
+  .tv-nav-inner { gap: 16px; }
   .tv-logo-mark { display: none; }
   .tv-logo-full { display: block; }
-  .tv-search { order: 0; flex: 1 1 auto; max-width: 420px; }
-  .tv-actions { margin-left: auto; }
+  .tv-search { max-width: 480px; margin: 0 auto; }
+  .tv-actions { margin-left: 0; }
 }
