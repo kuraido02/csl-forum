@@ -1,56 +1,73 @@
-/* Light theme: the default */
+/* TALAVYN theme: our maroon and gold, with the shapes and type of DESIGN.md. */
 :root {
+  /* Brand */
   --maroon: #800000;
+  --maroon-deep: #5c0000;
   --gold: #d4a62a;
 
-  --bg: #f6f3ee;
-  --surface: #ffffff;
-  --text: #1c1917;
-  --text-muted: #6b6560;
-  --border: #e4ded6;
+  /* Neutrals (from DESIGN.md) */
+  --canvas: #ffffff;       /* the page */
+  --surface: #ffffff;      /* cards */
+  --bg: #f1f4f7;          /* soft fill inside cards and on hover */
+  --text: #1c1e21;
+  --text-muted: #5d6c7b;
+  --border: #dee3e9;       /* hairline-soft: cards and dividers */
+  --border-strong: #ced0d4; /* hairline: inputs and chips */
 
   --accent: var(--maroon);
+  --accent-deep: var(--maroon-deep); /* pressed state */
   --accent-contrast: #ffffff;
   --nav-bg: var(--maroon);
 
-  --radius: 12px;
+  /* Shapes */
+  --radius: 16px;        /* standard cards */
+  --radius-lg: 24px;     /* welcome and promo cards */
+  --radius-xl: 32px;
+  --radius-input: 8px;
+  --radius-pill: 100px;  /* every button, chip and badge */
+
   --font: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
 /* Dark theme: turns on when <html data-theme="dark"> */
 [data-theme="dark"] {
-  --bg: #0f0e0e;
+  --canvas: #0f0e0e;
   --surface: #1a1818;
+  --bg: #0f0e0e;
   --text: #f3efe9;
   --text-muted: #a59e96;
   --border: #2e2a2a;
+  --border-strong: #3d3838;
 
   --accent: var(--gold);
+  --accent-deep: #b88d1a;
   --accent-contrast: #1a1200;
   --nav-bg: #2b0b0b;
 }
 
-/* Base rules for the whole site */
 * { box-sizing: border-box; }
 
 body {
   margin: 0;
   font-family: var(--font);
-  background: var(--bg);
+  background: var(--canvas);
   color: var(--text);
+  font-size: 16px;
   line-height: 1.5;
+  letter-spacing: -0.16px; /* DESIGN.md: snug body text */
 }
+
+h1, h2, h3 { font-weight: 500; letter-spacing: 0; }
 
 a { color: inherit; text-decoration: none; }
 
 /* Centers content and keeps it readable on wide screens */
 .container { max-width: 960px; margin: 0 auto; padding: 0 16px; }
 
-/* Reusable card, like a post box */
+/* Reusable flat card: a soft border, no shadow */
 .card {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-left: 4px solid var(--maroon);
   border-radius: var(--radius);
   padding: 16px;
 }

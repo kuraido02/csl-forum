@@ -11,7 +11,7 @@
 .tv-nav-inner {
   max-width: 960px;
   margin: 0 auto;
-  padding: 8px 16px;
+  padding: 12px 16px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -20,7 +20,7 @@
 
 .tv-logo { display: flex; align-items: center; margin-right: auto; }
 .tv-logo img { width: auto; }
-.tv-logo-mark { display: block; height: 34px; }
+.tv-logo-mark { display: block; height: 36px; }
 .tv-logo-full { display: none; height: 30px; }
 
 .tv-actions { display: flex; align-items: center; gap: 10px; }
@@ -28,10 +28,19 @@
 /* Phone: search takes the full second row (order: 3 puts it last) */
 .tv-search { order: 3; flex: 1 1 100%; }
 
+/* The search field is a 40px pill */
+.tv-search input {
+  height: 40px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  font-size: 14px;
+}
+
 /* Buttons and links */
 .tv-icon-btn {
-  width: 36px;
-  height: 36px;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
   border: 1px solid rgba(255, 255, 255, 0.35);
   background: transparent;
@@ -39,21 +48,24 @@
   font-size: 16px;
   cursor: pointer;
 }
-.tv-link { color: #fff; font-weight: 500; padding: 6px 4px; }
+.tv-link { color: #fff; font-weight: 700; font-size: 14px; padding: 6px 4px; }
 .tv-pill {
+  display: inline-block;
   background: var(--gold);
   color: #3a0000;
   font-weight: 700;
-  padding: 8px 14px;
-  border-radius: 999px;
+  font-size: 14px;
+  letter-spacing: -0.14px;
+  padding: 10px 18px;
+  border-radius: var(--radius-pill);
 }
 
 /* Avatar and its dropdown menu */
 .tv-menu { position: relative; }
 .tv-avatar-btn { background: none; border: 0; padding: 0; cursor: pointer; }
 .tv-avatar {
-  width: 36px;
-  height: 36px;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
   background: var(--gold);
   color: #3a0000;
@@ -68,8 +80,8 @@
 .tv-dropdown {
   position: absolute;
   right: 0;
-  top: 46px;
-  min-width: 190px;
+  top: 50px;
+  min-width: 200px;
   display: flex;
   flex-direction: column;
   padding: 6px;
@@ -77,7 +89,7 @@
   color: var(--text);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  box-shadow: rgba(20, 22, 26, 0.3) 0 1px 4px 0; /* DESIGN.md: the one floating-panel shadow */
 }
 .tv-dropdown a,
 .tv-dropdown button {
@@ -93,11 +105,11 @@
 .tv-dropdown a:hover,
 .tv-dropdown button:hover { background: var(--bg); }
 
-/* Tablet and desktop: everything on one row */
-@media (min-width: 720px) {
+/* Tablet and desktop (768px, like DESIGN.md): wordmark and everything on one row */
+@media (min-width: 768px) {
   .tv-logo { margin-right: 0; }
-  .tv-search { order: 0; flex: 1 1 auto; max-width: 420px; }
-  .tv-actions { margin-left: auto; }
   .tv-logo-mark { display: none; }
   .tv-logo-full { display: block; }
+  .tv-search { order: 0; flex: 1 1 auto; max-width: 420px; }
+  .tv-actions { margin-left: auto; }
 }

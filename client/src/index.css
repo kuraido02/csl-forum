@@ -1,22 +1,37 @@
 * { margin: 0; padding: 0; box-sizing: border-box; }
 
+/* Text inputs: 44px tall, 8px corners, a 2px accent ring on focus */
 input {
   width: 100%;
-  padding: 10px 16px;
-  border: 1px solid var(--border);
-  border-radius: 20px;
+  height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-input);
   background: var(--surface);
   color: var(--text);
   font: inherit;
 }
-input:focus { border-color: var(--accent); outline: none; }
+input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+  outline: none;
+}
 
+/* Buttons: pills, bold 14px text, at least 44px tall */
 .btn {
-  padding: 10px 20px;
-  border: 1px solid var(--accent);
-  border-radius: 8px;
+  display: inline-block;
+  padding: 10px 22px;
+  border: 2px solid var(--accent);
+  border-radius: var(--radius-pill);
   background: var(--accent);
   color: var(--accent-contrast);
-  font-weight: bold;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.14px;
+  line-height: 1.43;
+  text-align: center;
   cursor: pointer;
 }
+.btn:active { background: var(--accent-deep); border-color: var(--accent-deep); }
+.btn:disabled { opacity: 0.6; cursor: not-allowed; }

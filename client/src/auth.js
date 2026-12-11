@@ -177,10 +177,11 @@ export async function getOrganizations() {
   return data.items;
 }
 
-// Gets approved posts, newest first. organization = a code like "BSCS", or "" for all.
+// Gets approved posts. organization = a code like "BSCS", or "" for all.
+// sort = "new" (newest published first) or "popular" (best score of the last 7 days).
 // Returns { items, page, pageSize, total }. Needs a login.
-export async function getPosts(organization = "", page = 1) {
-  const params = new URLSearchParams({ page });
+export async function getPosts(organization = "", page = 1, sort = "new") {
+  const params = new URLSearchParams({ page, sort });
   if (organization) params.set("organization", organization);
   return request("/posts?" + params.toString());
 }
@@ -375,4 +376,10 @@ export async function removeComment(id, reason) {
 export async function getPublicPosts(organization = "") {
   const query = organization ? "?organization=" + encodeURIComponent(organization) : "";
   return request("/public/posts" + query);
+}
+
+// One organization (code, name, postCount). 404 if the code is unknown.
+export async function getOrganization(code) {
+  const data = await request(`/organizations/${encodeURIComponent(code)}`);
+  return data.organization;
 }

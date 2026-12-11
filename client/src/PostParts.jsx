@@ -104,7 +104,9 @@ export function PostCard({ post }) {
         <Author author={post.author} />
         <span>•</span>
         <span>{when}</span>
-        <span className="fd-pill">{post.organization.code}</span>
+        <Link className="fd-pill" to={"/organizations/" + post.organization.code}>
+        {post.organization.code}
+        </Link>
       </div>
 
       <h2><Link to={"/posts/" + post.id}>{post.title}</Link></h2>

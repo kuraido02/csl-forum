@@ -130,7 +130,7 @@ form.profile-card {
 .btn.outline {
   background: transparent;
   color: var(--accent);
-  border: 1px solid var(--accent);
+  border: 2px solid var(--accent);
   cursor: pointer;
 }
 .btn:disabled { opacity: 0.6; cursor: not-allowed; }

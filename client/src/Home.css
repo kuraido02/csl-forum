@@ -1,26 +1,30 @@
 .feed {
-  width: calc(100% - 20px);
+  width: calc(100% - 24px);
   max-width: 640px;
-  margin: 20px auto;
+  margin: 24px auto;
 }
 
-/* Guest welcome card */
+/* Guest welcome card (and the closing card) */
 .fd-welcome {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 32px 20px;
+  padding: 32px 24px;
   text-align: center;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
 }
-.fd-welcome h1 { color: var(--accent); font-size: 24px; }
+.fd-welcome h1 {
+  color: var(--accent);
+  font-size: clamp(24px, 6vw, 36px);
+  line-height: 1.2;
+}
 .fd-welcome p { color: var(--text-muted); }
 .fd-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
 .fd-actions .btn { display: inline-block; text-align: center; }
 
-/* Organization filter pills: one row that scrolls sideways on phones */
+/* Organization filter chips: one row that scrolls sideways on phones */
 .fd-filters {
   display: flex;
   gap: 8px;
@@ -30,14 +34,15 @@
 }
 .fd-filters button {
   flex: none;
-  padding: 6px 14px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
+  padding: 8px 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
   background: var(--surface);
-  color: var(--text-muted);
+  color: var(--text);
   font: inherit;
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.14px;
   cursor: pointer;
 }
 .fd-filters button.active {
@@ -46,10 +51,32 @@
   color: var(--accent-contrast);
 }
 
-/* Post card */
+/* Newest / Popular tabs */
+.fd-sort {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.fd-sort button {
+  padding: 10px 14px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.fd-sort button.active { color: var(--text); border-bottom-color: var(--accent); }
+.fd-sort-note { margin-left: auto; color: var(--text-muted); font-size: 12px; }
+
+/* Post card: flat, a soft border, 16px corners */
 .fd-post {
-  margin-bottom: 10px;
-  padding: 14px;
+  margin-bottom: 12px;
+  padding: 16px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -66,13 +93,20 @@
   margin-left: auto;
   padding: 2px 10px;
   border: 1px solid var(--accent);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   color: var(--accent);
   font-size: 12px;
   font-weight: 700;
 }
 
-.fd-post h2 { margin: 8px 0 6px; font-size: 18px; font-weight: 600; color: var(--text); }
+.fd-post h2 {
+  margin: 8px 0 6px;
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1.25;
+  color: var(--text);
+}
+.fd-post h2 a:hover { color: var(--accent); }
 .fd-excerpt { color: var(--text); white-space: pre-line; overflow-wrap: anywhere; }
 .fd-image {
   display: block;
@@ -80,14 +114,14 @@
   max-height: 420px;
   object-fit: cover;
   margin-top: 10px;
-  border-radius: 10px;
+  border-radius: var(--radius);
 }
 .fd-link {
   display: inline-block;
   margin-top: 10px;
   color: var(--accent);
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 700;
   overflow-wrap: anywhere;
 }
 
@@ -100,6 +134,7 @@
   outline: none;
 }
 .fd-avatar {
+  flex: none; /* never squeezed next to long text */
   width: 24px;
   height: 24px;
   display: grid;
@@ -113,6 +148,7 @@
 }
 .fd-avatar img { width: 100%; height: 100%; object-fit: cover; }
 .fd-name { color: var(--text); font-weight: 600; }
+a.fd-name:hover { text-decoration: underline; }
 
 .fd-hover {
   display: none;
@@ -128,7 +164,7 @@
   color: var(--text);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  box-shadow: rgba(20, 22, 26, 0.3) 0 1px 4px 0;
   font-size: 13px;
   font-weight: 400;
 }
@@ -138,6 +174,7 @@
 
 /* Empty state, pager, errors */
 .fd-empty { padding: 32px 0; text-align: center; color: var(--text-muted); }
+.fd-empty p { margin-bottom: 12px; }
 .fd-pager {
   display: flex;
   justify-content: center;
@@ -156,29 +193,20 @@
   font-size: 14px;
 }
 
-.fd-post h2 a:hover { color: var(--accent); }
-
 /* The "share something" bar at the top of the feed */
 .fd-compose {
   display: block;
   margin-bottom: 12px;
-  padding: 12px 16px;
+  padding: 12px 18px;
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
   color: var(--text-muted);
 }
 .fd-compose:hover { border-color: var(--accent); color: var(--text); }
 
-a.fd-name:hover { text-decoration: underline; }
-
 /* The row under a post: votes and comments */
-.fd-footer {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  margin-top: 10px;
-}
+.fd-footer { display: flex; align-items: center; gap: 16px; margin-top: 10px; }
 .fd-comments {
   display: inline-flex;
   align-items: center;
@@ -201,9 +229,9 @@ a.fd-name:hover { text-decoration: underline; }
   gap: 8px;
   align-items: flex-start;
   margin-top: 8px;
-  padding: 8px 10px;
+  padding: 10px 12px;
   background: var(--bg);
-  border-radius: 10px;
+  border-radius: 12px;
   color: var(--text);
   font-size: 14px;
 }
@@ -212,11 +240,20 @@ a.fd-name:hover { text-decoration: underline; }
   min-width: 0;
   overflow-wrap: anywhere;
   display: -webkit-box;
-  -webkit-line-clamp: 3;      /* at most 3 lines */
+  -webkit-line-clamp: 3;
   line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
 
-/* Never let an avatar shrink inside a flex row, even next to long text */
-.fd-avatar { flex: none; }
+/* The organization page header */
+.og-head {
+  margin-bottom: 16px;
+  padding: 24px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+.og-head h1 { margin-top: 8px; font-size: clamp(24px, 5vw, 36px); line-height: 1.2; }
+.og-head p { margin-top: 4px; color: var(--text-muted); }
+.og-head .fd-pill { display: inline-block; margin-left: 0; }

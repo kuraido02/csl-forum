@@ -22,6 +22,7 @@ import ModerationReview from "./ModerationReview";
 import AdminModerators from "./AdminModerators";
 import UserProfile from "./UserProfile";
 import { UserContext } from "./UserContext";
+import OrganizationPage from "./OrganizationPage";
 
 function App() {
   // "user" is the logged-in user, or null if nobody is logged in.
@@ -66,6 +67,7 @@ function App() {
         <Route path="/my-posts" element={user ? <MyPosts /> : <Navigate to="/login" />} />
         <Route path="/posts/:id/edit" element={user ? <EditPost user={user} /> : <Navigate to="/login" />} />
         <Route path="/u/:username" element={<UserProfile me={user} />} />
+        <Route path="/organizations/:code" element={user ? <OrganizationPage /> : <Navigate to="/login" />} />
 
         <Route path="/admin/verifications" element={user && isAdmin(user) ? <AdminVerifications /> : <Navigate to="/" />} />
         <Route path="/admin/moderators" element={user && isAdmin(user) ? <AdminModerators /> : <Navigate to="/" />} />
