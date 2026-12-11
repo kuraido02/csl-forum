@@ -1,6 +1,6 @@
 # CSL Forum — API Contract (Phase 1 + 2 + 3)
 
-> **Status 2026-12-10: Phase 3 is complete and cycle-tested with the frontend. Phase 4 (sections 12 and 13: feed sorting, organization page, search) is agreed on paper (Round A1 done); nothing of it is built yet.** Earlier note, 2026-12-08 (night): round E (`GET /public/posts`, section 11) is written; the public may see the author's `displayName` and course code (decision 18).** Earlier note, 2026-12-08 (evening): round C3 is built and tested; round D (`DELETE /moderation/comments/:id`, section 10) is written, with the department wall decided as the POST's department (decision 17).** Earlier note, 2026-12-08: comment votes (C2) are built; round C3 adds `score`, `myVote`, `commentCount` to every post, real `score`/`myVote` to comments, and `previewComment` to every `PostSummary`.** Earlier note, 2026-12-05: post votes (`PUT` and `DELETE /posts/:id/vote`) are built (round C1); comment votes and the new post fields come in C2 and C3.** Earlier note, 2026-12-04: comments (B1 to B4) are built and tested; the pinned-comment endpoints were added to section 8 (rule 11) and are built in round B6.** Older note, 2026-12-02: sections 8–11 (Phase 3) were reviewed in Round A1 and are agreed on paper. NOTHING IS BUILT yet.** Items marked **[DEFAULT]** are proposals Ivan can still change; each one is confirmed in the round that builds it. Reviewed changes in A1: section 2 `DELETE /users/me` now says what happens to comments and votes; section 7 stray backtick removed; section 11 rate limit changed to per minute.
+> **Status 2026-12-11: Phase 4 is complete (backend and frontend). Phase 5 starts with MEDIA (section 14: several images per post, GIFs, one image per comment, video thumbnails). Section 14 is agreed on paper (round A1 done) and NOT built yet.** Earlier note, 2026-12-10: Phase 3 is complete and cycle-tested with the frontend. Phase 4 (sections 12 and 13: feed sorting, organization page, search) is agreed on paper (Round A1 done); nothing of it is built yet.** Earlier note, 2026-12-08 (night): round E (`GET /public/posts`, section 11) is written; the public may see the author's `displayName` and course code (decision 18).** Earlier note, 2026-12-08 (evening): round C3 is built and tested; round D (`DELETE /moderation/comments/:id`, section 10) is written, with the department wall decided as the POST's department (decision 17).** Earlier note, 2026-12-08: comment votes (C2) are built; round C3 adds `score`, `myVote`, `commentCount` to every post, real `score`/`myVote` to comments, and `previewComment` to every `PostSummary`.** Earlier note, 2026-12-05: post votes (`PUT` and `DELETE /posts/:id/vote`) are built (round C1); comment votes and the new post fields come in C2 and C3.** Earlier note, 2026-12-04: comments (B1 to B4) are built and tested; the pinned-comment endpoints were added to section 8 (rule 11) and are built in round B6.** Older note, 2026-12-02: sections 8–11 (Phase 3) were reviewed in Round A1 and are agreed on paper. NOTHING IS BUILT yet.** Items marked **[DEFAULT]** are proposals Ivan can still change; each one is confirmed in the round that builds it. Reviewed changes in A1: section 2 `DELETE /users/me` now says what happens to comments and votes; section 7 stray backtick removed; section 11 rate limit changed to per minute.
 
 Shared agreement between **backend (server/)** and **frontend (client/)**.
 If an endpoint changes, update this file in the same pull request.
@@ -66,7 +66,7 @@ If an endpoint changes, update this file in the same pull request.
 | `title` (post) | 1–200 chars |
 | `body` (post) | up to 10,000 chars |
 | `linkUrl` (post) | valid `http://` or `https://` URL, up to 2048 chars |
-| `image` (post) | image/jpeg, image/png, image/webp; max 5 MB; one image per post |
+| `image` (post) | image/jpeg, image/png, image/webp; max 5 MB; one image per post (Phase 5 draft: field `images`, up to 5 files, GIF added; section 14) |
 | `note` (review) | up to 500 chars |
 | `body` (comment) | 1–2000 chars, plain text, trimmed |
 | `reason` (comment deletion) | up to 500 chars |
@@ -411,7 +411,7 @@ The five organization tags (academic classifications for posts). Login not requi
 4. **The moderating department is decided by the server** from the **author's registered course**, never from the organization tag. The client cannot choose it; a `departmentId` sent by the client is ignored.
 5. Editing a post sends it back to `pending` (and to the moderators of the author's current department). An `approved` post that is edited disappears from the homepage until approved again. A `rejected` post is corrected and resubmitted the same way.
 6. Only the author can edit or delete a post. Deleting is permanent from the user's point of view (the record is kept internally).
-7. Only images (one per post) and external links are supported. No video or audio uploads. A YouTube or Google Drive link is posted as a link.
+7. Only images and external links are supported (**Phase 5 draft: up to 5 images per post, GIFs included, section 14**). No video or audio uploads. A YouTube or Google Drive link is posted as a link.
 
 ### Who can see a post
 
@@ -567,7 +567,7 @@ Everything marked **[DEFAULT]** is a proposal. Change it here before the round t
 
 1. **Who can comment, reply or vote:** a logged-in user (login already needs a verified email) who is **school-verified** (`403 SCHOOL_NOT_VERIFIED` otherwise). Same checks as posting, but **no registered course is required** (no `PROFILE_INCOMPLETE` here).
 2. Comments exist only under **approved, not deleted** posts. For any other post the answer is `404 NOT_FOUND`, same as `GET /posts/:id`.
-3. A comment is **plain text**, 1–2000 characters, trimmed. No images, no links preview. **[DEFAULT]**
+3. A comment is **plain text**, 1–2000 characters, trimmed. No links preview. **Phase 5 (draft, section 14): a comment may also carry one image or GIF.** **[DEFAULT]**
 4. **Replies:** send `parentId` (the id of the comment you answer). The parent must belong to the same post and must not be deleted. **[DEFAULT]** Replies can go at most **6 levels deep**; a deeper one is refused with `400` and `fields.parentId`. The frontend hides the Reply button at level 6.
 5. A post can hold at most **500 comments** (deleted ones do not count). The 501st gets `409 CONFLICT`. **[DEFAULT]** This is why the list is not paginated.
 6. **The author can edit and delete their own comment.** Editing shows no "edited" marker. **[DEFAULT]**
@@ -831,6 +831,54 @@ Looks in the `code` and `name` of the five organizations. No paging.
 
 ---
 
+## 14. Media: images, GIFs, thumbnails (Phase 5)
+
+Group decisions (2026-12-11): build **media first**, and apply it to **comments too**. Hide posts is dropped. Tags/flairs are skipped for now. **Agreed on 2026-12-11 (round A1): 5 images per post, 1 per comment, 5 MB per file, field `images`.** NOT built yet.
+
+### Rules
+1. **Posts: up to 5 images** (replaces "one image"). **Comments: up to 1 image.** Allowed types: JPEG, PNG, WebP and **GIF** (animated GIFs play as they are). Max **5 MB per file**. The type is checked by the file's first bytes, never by its name.
+2. There is **no video upload** (earlier decision). "Video" means a link (YouTube, Drive). For a **YouTube link** the server adds a ready-made **thumbnail** (rule 6).
+3. A post still needs a title and at least one of `body`, `linkUrl`, or one image. A comment needs a `body` **or** an image.
+4. **Gallery** is a frontend display of the `images` list (the order is the order the files were sent).
+5. Images in comments are **not pre-approved** (comments are never moderated before they appear). Moderators and admins remove them by deleting the comment (section 10). Reporting comes in the reporting phase.
+6. **Link thumbnail:** only for YouTube links (`youtube.com/watch?v=`, `youtu.be/`, `youtube.com/shorts/`). The server only reads the video id from the URL and builds the thumbnail address; it **never downloads anything** from other websites. Other links have no thumbnail. A generic link preview (page title and picture of any website) is a possible later round because the server would have to fetch other websites.
+7. Image files are public to anyone with the exact URL (checked 2026-12-10), including pending posts. Do not upload private pictures.
+
+### The `images` field
+`post` and `PostSummary` get `images`, and `comment` gets `images`:
+```json
+"images": [
+  { "id": 41, "url": "/uploads/posts/31-1731300000000-0.png" },
+  { "id": 42, "url": "/uploads/posts/31-1731300000001-1.gif" }
+]
+```
+- `[]` when there are none. Show with `http://localhost:3000` + `url`.
+- `imageUrl` on posts **stays for now** and holds the first image's `url` (or `null`), so the old frontend keeps working. It will be removed in a later cleanup.
+- A deleted comment (placeholder) has `images: []`. `previewComment` has no images.
+- The guest preview (`GET /public/posts`) still has no images.
+
+### Posts: create and edit
+- `POST /posts` and `PATCH /posts/:id` stay `multipart/form-data`. Send the files in a field named **`images`**, repeated up to 5 times. The old field name `image` is **no longer read** (the frontend must switch at the same time).
+- **PATCH:** new files in `images` are **added**; send `removeImageIds` (repeat the field, or comma separated, e.g. `41,42`) to remove images; the total after the edit must be 5 or fewer. `removeImage=true` is replaced by `removeImageIds`. The post goes back to `pending` as before, and a post cannot be left without `body`, `linkUrl` and images.
+- `400 VALIDATION_ERROR` with `fields.images`: wrong type, over 5 MB, or more than 5 in total. `fields.removeImageIds`: an id that is not an image of this post.
+- Deleting a post (or removing an image) deletes the files from disk. Account deletion does the same for the removed pending and rejected posts.
+
+### Comments: images
+- `POST /posts/:postId/comments` accepts **JSON** (as today, no image) **or** `multipart/form-data` with `body`, `parentId` and one file in **`image`** (a single field; the answer still has an `images` list).
+- `400 VALIDATION_ERROR` with `fields.image` (wrong type, over 5 MB) or `fields.body` (no `body` and no image).
+- **A comment's image cannot be changed after posting.** `PATCH /comments/:id` still edits only `body` (and the body may not be emptied if the comment has no image). The author can delete the comment.
+- When a comment is deleted (by the author, or by a moderator or admin), its image file is deleted too and `images` becomes `[]` in the placeholder.
+- The 30 comments per hour limit counts comments with images the same way.
+
+### Link thumbnails
+`post` and `PostSummary` get `linkPreview`, `null` unless `linkUrl` is a YouTube link:
+```json
+"linkPreview": { "provider": "youtube", "type": "video", "thumbnailUrl": "https://img.youtube.com/vi/dQw4w9WgXcQ/hqdefault.jpg" }
+```
+The frontend shows the thumbnail with a play icon, and the click opens `linkUrl`.
+
+---
+
 ## Frontend pages this contract supports
 
 | Page | Route | Endpoints |
@@ -875,6 +923,7 @@ Looks in the `code` and `name` of the five organizations. No paging.
 17. **Moderator comment deletion** (2026-12-08): decided by the **post's department**, not the comment writer's course. In the reporting phase, reported comments must appear directly in the moderators' report requests (queue of the post's department), where they can delete the comment or dismiss the report.
 18. **Guest preview privacy** (2026-12-08): visitors who are not logged in may see the author's `displayName` and course code, and the `excerpt`, but never `username`, avatar, full body, link, image or comments.
 19. **Feed order** (2026-12-10, group): newest first stays the default; "popular" is the second order (`?sort=popular`) and covers only the last 7 days. Search puts title matches first.
+20. **Phase 5 scope** (2026-12-11, group): media first and also on comments; hide posts is NOT built; tags/flairs and categories are skipped for now; save/bookmark, save comments, polls and spoiler marking come after media (order to be decided).
 
 ### Assumptions to confirm (CONFIRMED)
 
