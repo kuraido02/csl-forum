@@ -325,13 +325,14 @@ router.delete("/me", requireAuth, async (req, res) => {
     // Vacate the moderator office, if this user holds one
     await conn.query("DELETE FROM department_moderators WHERE user_id = ?", [req.user.id]);
 
-    // Remember the images of the posts we are about to remove
+    // Remember the image files of the posts we are about to remove
     const [doomedPosts] = await conn.query(
-      `SELECT image_url FROM posts
-       WHERE author_id = ?
-         AND status IN ('pending', 'rejected')
-         AND deleted_at IS NULL
-         AND image_url IS NOT NULL`,
+      `SELECT pi.url AS image_url
+       FROM post_images pi
+       JOIN posts p ON p.id = pi.post_id
+       WHERE p.author_id = ?
+         AND p.status IN ('pending', 'rejected')
+         AND p.deleted_at IS NULL`,
       [req.user.id]
     );
 

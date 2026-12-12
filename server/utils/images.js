@@ -1,9 +1,16 @@
 const fs = require("fs");
 const path = require("path");
 
-// Where post images are stored: server/uploads/posts
-const postDir = path.join(__dirname, "..", "uploads", "posts");
+// Where the files live: server/uploads/posts and server/uploads/comments
+const uploadsDir = path.join(__dirname, "..", "uploads");
+const postDir = path.join(uploadsDir, "posts");
+const commentDir = path.join(uploadsDir, "comments");
 fs.mkdirSync(postDir, { recursive: true });
+fs.mkdirSync(commentDir, { recursive: true });
+
+// Contract section 14: up to 5 images per post, 5 MB each
+const MAX_POST_IMAGES = 5;
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
 // Look at the first bytes of the file to find out what it REALLY is.
 // Never trust the file name or the type the browser claims.
@@ -22,14 +29,34 @@ function detectImageType(buffer) {
   ) {
     return "webp";
   }
+  // GIF files start with the text GIF87a or GIF89a
+  if (buffer.length >= 6) {
+    const start = buffer.subarray(0, 6).toString("ascii");
+    if (start === "GIF87a" || start === "GIF89a") return "gif";
+  }
   return null;
 }
 
-// Delete a post's image file from disk. Safe to call with null, and it
-// ignores errors if the file is already gone (same idea as removeAvatarFile).
-function removePostImage(imageUrl) {
-  if (!imageUrl) return;
-  fs.promises.unlink(path.join(postDir, path.basename(imageUrl))).catch(() => {});
+// Delete one file from disk. Errors are ignored (the file may already be gone).
+function removeFile(dir, url) {
+  if (!url) return;
+  fs.promises.unlink(path.join(dir, path.basename(url))).catch(() => {});
 }
 
-module.exports = { detectImageType, postDir, removePostImage };
+function removePostImage(url) {
+  removeFile(postDir, url);
+}
+
+function removeCommentImage(url) {
+  removeFile(commentDir, url);
+}
+
+module.exports = {
+  detectImageType,
+  postDir,
+  commentDir,
+  MAX_POST_IMAGES,
+  MAX_IMAGE_BYTES,
+  removePostImage,
+  removeCommentImage,
+};

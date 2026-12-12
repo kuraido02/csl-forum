@@ -75,6 +75,24 @@ async function findPreviewComments(postIds, viewerId) {
   return previews;
 }
 
+// The images of a list of posts, as a Map: postId -> [{ id, url }], in gallery order.
+async function loadPostImages(postIds) {
+  const images = new Map();
+  if (postIds.length === 0) return images;
+
+  const [rows] = await db.query(
+    `SELECT id, post_id, url FROM post_images
+     WHERE post_id IN (?)
+     ORDER BY sort_order ASC, id ASC`,
+    [postIds]
+  );
+  for (const row of rows) {
+    if (!images.has(row.post_id)) images.set(row.post_id, []);
+    images.get(row.post_id).push({ id: row.id, url: row.url });
+  }
+  return images;
+}
+
 // Adds what depends on WHO is looking to formatted posts (one post or a list):
 //   myVote always, and previewComment when { preview: true } (for lists).
 async function decoratePosts(posts, viewerId, { preview = false } = {}) {
@@ -83,10 +101,14 @@ async function decoratePosts(posts, viewerId, { preview = false } = {}) {
 
   const ids = list.map((post) => post.id);
   const votes = await loadMyVotes("post_votes", "post_id", ids, viewerId);
+  const images = await loadPostImages(ids);
   const previews = preview ? await findPreviewComments(ids, viewerId) : null;
 
   for (const post of list) {
     post.myVote = votes.get(post.id) ?? null;
+    post.images = images.get(post.id) ?? [];
+    // imageUrl stays for the old screens: it is the first image
+    post.imageUrl = post.images.length > 0 ? post.images[0].url : null;
     if (previews) post.previewComment = previews.get(post.id) ?? null;
   }
 }

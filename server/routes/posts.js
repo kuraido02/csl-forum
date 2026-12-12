@@ -10,33 +10,55 @@ const { findFullUserById } = require("../utils/users");
 const { sendError, sendValidationError } = require("../utils/http");
 const fs = require("fs");
 const path = require("path");
-const { detectImageType, postDir, removePostImage } = require("../utils/images");
+const {
+  detectImageType,
+  postDir,
+  removePostImage,
+  MAX_POST_IMAGES,
+  MAX_IMAGE_BYTES,
+} = require("../utils/images");
 const { postLimiter } = require("../middleware/rateLimiters");
 const { decoratePosts } = require("../utils/decorate");
 
 const router = express.Router();
 
-// Keep the upload in memory (max 5 MB, one file) so we can check it before saving
+// Keep the uploads in memory (up to 5 files, 5 MB each) so we can check them before saving
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 5 * 1024 * 1024, files: 1 },
+  limits: { fileSize: MAX_IMAGE_BYTES, files: MAX_POST_IMAGES },
 });
 
-// Reads the text fields AND the one optional file named "image".
+// Reads the text fields AND the optional files in the field named "images".
 // Multer errors are reported in our JSON error format.
 function readPostForm(req, res, next) {
-  upload.single("image")(req, res, (err) => {
+  upload.array("images", MAX_POST_IMAGES)(req, res, (err) => {
     if (!err) return next();
 
     if (err instanceof multer.MulterError) {
       const message =
         err.code === "LIMIT_FILE_SIZE"
-          ? "Image must be 5 MB or smaller."
-          : "Upload one image in the field named 'image'.";
-      return sendError(res, 400, "VALIDATION_ERROR", message, { image: message });
+          ? "Each image must be 5 MB or smaller."
+          : `Upload up to ${MAX_POST_IMAGES} images in the field named 'images'.`;
+      return sendError(res, 400, "VALIDATION_ERROR", message, { images: message });
     }
     next(err);
   });
+}
+
+// Checks that every uploaded file really is an image (first bytes, not the name).
+// Returns the list of types, or sends the 400 and returns null.
+function readImageTypes(files, res) {
+  const types = [];
+  for (const file of files) {
+    const type = detectImageType(file.buffer);
+    if (!type) {
+      const message = "Only JPEG, PNG, WebP or GIF images are allowed.";
+      sendError(res, 400, "VALIDATION_ERROR", message, { images: message });
+      return null;
+    }
+    types.push(type);
+  }
+  return types;
 }
 
 // Text field: trims spaces, limits length, and turns "" into null
@@ -113,27 +135,18 @@ router.post("/", requireAuth, postLimiter, readPostForm, async (req, res) => {
     const body = parsed.data.body ?? null;
     const linkUrl = parsed.data.linkUrl ?? null;
 
-        // A post needs some content: text, a link, or an image
-    if (!body && !linkUrl && !req.file) {
+    const files = req.files ?? [];
+
+    // A post needs some content: text, a link, or an image
+    if (!body && !linkUrl && files.length === 0) {
       return sendError(res, 400, "VALIDATION_ERROR", "Please fix the highlighted fields.", {
         body: "Add some text, a link or an image.",
       });
     }
 
-    // If there is an image, check what it REALLY is (first bytes, not the file name)
-    let imageType = null;
-    if (req.file) {
-      imageType = detectImageType(req.file.buffer);
-      if (!imageType) {
-        return sendError(
-          res,
-          400,
-          "VALIDATION_ERROR",
-          "Only JPEG, PNG or WebP images are allowed.",
-          { image: "Only JPEG, PNG or WebP images are allowed." }
-        );
-      }
-    }
+    // Every file must REALLY be an image
+    const types = readImageTypes(files, res);
+    if (!types) return;
 
     // 3. The organization tag must be one of the real five
     const [orgRows] = await db.query("SELECT id FROM organizations WHERE id = ?", [
@@ -152,10 +165,10 @@ router.post("/", requireAuth, postLimiter, readPostForm, async (req, res) => {
     ]);
     const departmentId = courseRows[0].department_id;
 
-    // 5. Save the post and its image together, or neither.
+    // 5. Save the post and its images together, or neither.
     // status is not set here: the table default is 'pending'.
     const conn = await db.getConnection();
-    let savedFile = null;
+    const savedFiles = [];
     try {
       await conn.beginTransaction();
 
@@ -165,13 +178,26 @@ router.post("/", requireAuth, postLimiter, readPostForm, async (req, res) => {
         [author.id, departmentId, organizationId, title, body, linkUrl]
       );
 
-      if (req.file) {
-        // The file name starts with the post id, so it is easy to match later
-        const filename = `${result.insertId}-${Date.now()}.${imageType}`;
-        savedFile = path.join(postDir, filename);
-        await fs.promises.writeFile(savedFile, req.file.buffer);
+      const urls = [];
+      for (let i = 0; i < files.length; i++) {
+        // The file name starts with the post id, then the time and the image number
+        const filename = `${result.insertId}-${Date.now()}-${i + 1}.${types[i]}`;
+        const filePath = path.join(postDir, filename);
+        await fs.promises.writeFile(filePath, files[i].buffer);
+        savedFiles.push(filePath);
+
+        const url = `/uploads/posts/${filename}`;
+        await conn.query(
+          "INSERT INTO post_images (post_id, url, sort_order) VALUES (?, ?, ?)",
+          [result.insertId, url, i + 1]
+        );
+        urls.push(url);
+      }
+
+      // The old column keeps the FIRST image (the old screens still read it)
+      if (urls.length > 0) {
         await conn.query("UPDATE posts SET image_url = ? WHERE id = ?", [
-          `/uploads/posts/${filename}`,
+          urls[0],
           result.insertId,
         ]);
       }
@@ -179,11 +205,13 @@ router.post("/", requireAuth, postLimiter, readPostForm, async (req, res) => {
       await conn.commit();
 
       const row = await findPostById(result.insertId);
-      res.status(201).json({ post: formatPost(row, { review: null }) });
+      const post = formatPost(row, { review: null });
+      await decoratePosts(post, req.user.id);
+      res.status(201).json({ post });
     } catch (err) {
       await conn.rollback();
-      // The database says "no post", so the file must not stay on disk either
-      if (savedFile) fs.promises.unlink(savedFile).catch(() => {});
+      // The database says "no post", so the files must not stay on disk either
+      savedFiles.forEach((file) => fs.promises.unlink(file).catch(() => {}));
       throw err;
     } finally {
       conn.release();
@@ -414,10 +442,6 @@ const updatePostSchema = z.object({
     .optional(),
   body: optionalText(10000),
   linkUrl: linkUrlRule,
-  removeImage: z
-    .string()
-    .refine((value) => value === "true" || value === "false", "Use true or false.")
-    .optional(),
 });
 
 router.patch("/:id", requireAuth, readPostForm, async (req, res) => {
@@ -449,33 +473,36 @@ router.patch("/:id", requireAuth, readPostForm, async (req, res) => {
     // 3. Validate the fields that were sent
     const parsed = updatePostSchema.safeParse(req.body ?? {});
     if (!parsed.success) return sendValidationError(res, parsed.error);
-    const { title, organizationId, body, linkUrl, removeImage } = parsed.data;
+    const { title, organizationId, body, linkUrl } = parsed.data;
+    const files = req.files ?? [];
+
+    // removeImageIds: "41,42", or the field repeated. Turn it into a list of numbers.
+    const rawIds = req.body?.removeImageIds;
+    const idParts = (Array.isArray(rawIds) ? rawIds : rawIds === undefined ? [] : [rawIds])
+      .flatMap((value) => String(value).split(","))
+      .map((value) => value.trim())
+      .filter((value) => value !== "");
+    if (!idParts.every((value) => /^\d+$/.test(value))) {
+      return sendError(res, 400, "VALIDATION_ERROR", "Please fix the highlighted fields.", {
+        removeImageIds: "Use image ids like 41,42.",
+      });
+    }
+    const removeIds = [...new Set(idParts.map(Number))];
 
     const hasChange =
       title !== undefined ||
       organizationId !== undefined ||
       body !== undefined ||
       linkUrl !== undefined ||
-      removeImage === "true" ||
-      Boolean(req.file);
+      removeIds.length > 0 ||
+      files.length > 0;
     if (!hasChange) {
       return sendError(res, 400, "VALIDATION_ERROR", "Nothing to update.");
     }
 
-    // 4. A new image must really be an image
-    let imageType = null;
-    if (req.file) {
-      imageType = detectImageType(req.file.buffer);
-      if (!imageType) {
-        return sendError(
-          res,
-          400,
-          "VALIDATION_ERROR",
-          "Only JPEG, PNG or WebP images are allowed.",
-          { image: "Only JPEG, PNG or WebP images are allowed." }
-        );
-      }
-    }
+    // 4. New files must really be images
+    const types = readImageTypes(files, res);
+    if (!types) return;
 
     // 5. A new organization tag must be one of the real five
     if (organizationId !== undefined) {
@@ -489,18 +516,34 @@ router.patch("/:id", requireAuth, readPostForm, async (req, res) => {
       }
     }
 
-    // 6. What will the post look like AFTER the edit?
-    //    (a field that was not sent keeps its current value)
+    // 6. The images the post has now, and what will be left after this edit
+    const [currentImages] = await db.query(
+      "SELECT id, url, sort_order FROM post_images WHERE post_id = ? ORDER BY sort_order, id",
+      [row.id]
+    );
+    const currentIds = currentImages.map((image) => image.id);
+    if (!removeIds.every((id) => currentIds.includes(id))) {
+      return sendError(res, 400, "VALIDATION_ERROR", "Please fix the highlighted fields.", {
+        removeImageIds: "One of the ids is not an image of this post.",
+      });
+    }
+    const removedImages = currentImages.filter((image) => removeIds.includes(image.id));
+    const keptImages = currentImages.filter((image) => !removeIds.includes(image.id));
+
+    if (keptImages.length + files.length > MAX_POST_IMAGES) {
+      const message = `A post can have at most ${MAX_POST_IMAGES} images.`;
+      return sendError(res, 400, "VALIDATION_ERROR", message, { images: message });
+    }
+
+    // What will the post look like AFTER the edit?
+    // (a field that was not sent keeps its current value)
     const finalTitle = title !== undefined ? title : row.title;
     const finalBody = body !== undefined ? body : row.body;
     const finalLink = linkUrl !== undefined ? linkUrl : row.link_url;
     const finalOrganizationId = organizationId !== undefined ? organizationId : row.org_id;
 
-    let finalImageUrl = row.image_url;
-    if (removeImage === "true") finalImageUrl = null;
-
     // The post must still have some content
-    if (!finalBody && !finalLink && !finalImageUrl && !req.file) {
+    if (!finalBody && !finalLink && keptImages.length + files.length === 0) {
       return sendError(res, 400, "VALIDATION_ERROR", "Please fix the highlighted fields.", {
         body: "A post needs text, a link or an image.",
       });
@@ -514,49 +557,65 @@ router.patch("/:id", requireAuth, readPostForm, async (req, res) => {
 
     // 8. Save everything together, or nothing
     const conn = await db.getConnection();
-    let newFile = null;
+    const newFiles = [];
     try {
       await conn.beginTransaction();
-
-      if (req.file) {
-        const filename = `${row.id}-${Date.now()}.${imageType}`;
-        newFile = path.join(postDir, filename);
-        await fs.promises.writeFile(newFile, req.file.buffer);
-        finalImageUrl = `/uploads/posts/${filename}`;
-      }
 
       await conn.query(
         `UPDATE posts
          SET title = ?, body = ?, link_url = ?, organization_id = ?,
-             image_url = ?, department_id = ?, status = 'pending'
+             department_id = ?, status = 'pending'
          WHERE id = ?`,
-        [
-          finalTitle,
-          finalBody,
-          finalLink,
-          finalOrganizationId,
-          finalImageUrl,
-          departmentId,
+        [finalTitle, finalBody, finalLink, finalOrganizationId, departmentId, row.id]
+      );
+
+      if (removeIds.length > 0) {
+        await conn.query("DELETE FROM post_images WHERE post_id = ? AND id IN (?)", [
           row.id,
-        ]
+          removeIds,
+        ]);
+      }
+
+      // New images go after the ones that stay
+      const lastOrder = keptImages.reduce((max, image) => Math.max(max, image.sort_order), 0);
+      for (let i = 0; i < files.length; i++) {
+        const filename = `${row.id}-${Date.now()}-${i + 1}.${types[i]}`;
+        const filePath = path.join(postDir, filename);
+        await fs.promises.writeFile(filePath, files[i].buffer);
+        newFiles.push(filePath);
+
+        await conn.query(
+          "INSERT INTO post_images (post_id, url, sort_order) VALUES (?, ?, ?)",
+          [row.id, `/uploads/posts/${filename}`, lastOrder + i + 1]
+        );
+      }
+
+      // The old column keeps the first image (or becomes empty)
+      await conn.query(
+        `UPDATE posts
+         SET image_url = (SELECT url FROM post_images WHERE post_id = ? ORDER BY sort_order, id LIMIT 1)
+         WHERE id = ?`,
+        [row.id, row.id]
       );
 
       await conn.commit();
     } catch (err) {
       await conn.rollback();
-      if (newFile) fs.promises.unlink(newFile).catch(() => {});
+      newFiles.forEach((file) => fs.promises.unlink(file).catch(() => {}));
       throw err;
     } finally {
       conn.release();
     }
 
-    // The save worked, so the old image file is not needed any more
-    if (finalImageUrl !== row.image_url) removePostImage(row.image_url);
+    // The save worked, so the removed image files are not needed any more
+    removedImages.forEach((image) => removePostImage(image.url));
 
     // 9. Send back the updated post with its latest review (if any)
     const updated = await findPostById(row.id);
     const reviews = await findLatestReviews([row.id]);
-    res.json({ post: formatPost(updated, { review: formatReview(reviews.get(row.id)) }) });
+    const post = formatPost(updated, { review: formatReview(reviews.get(row.id)) });
+    await decoratePosts(post, req.user.id);
+    res.json({ post });
   } catch (err) {
     console.error(err);
     sendError(res, 500, "SERVER_ERROR", "Something went wrong.");
@@ -573,8 +632,9 @@ router.delete("/:id", requireAuth, async (req, res) => {
       row.id,
     ]);
 
-    // The image file is not needed any more
-    removePostImage(row.image_url);
+    // The image files are not needed any more (the rows stay with the soft-deleted post)
+    const [images] = await db.query("SELECT url FROM post_images WHERE post_id = ?", [row.id]);
+    images.forEach((image) => removePostImage(image.url));
 
     res.status(204).send();
   } catch (err) {
