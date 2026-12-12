@@ -17,7 +17,8 @@
   --accent: var(--maroon);
   --accent-deep: var(--maroon-deep); /* pressed state */
   --accent-contrast: #ffffff;
-  --nav-bg: var(--maroon);
+  --nav-bg: #ffffff;       /* the top bar: white in light mode */
+  --search-bg: #f1f4f7;    /* the search pill on the bar */
 
   /* Shapes */
   --radius: 16px;        /* standard cards */
@@ -42,7 +43,8 @@
   --accent: var(--gold);
   --accent-deep: #b88d1a;
   --accent-contrast: #1a1200;
-  --nav-bg: #2b0b0b;
+  --nav-bg: #000000;       /* the top bar: black in dark mode */
+  --search-bg: #1f1c1c;
 }
 
 * { box-sizing: border-box; }

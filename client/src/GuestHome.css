@@ -48,3 +48,7 @@
 .gh-cta { margin: 16px 0 24px; }
 
 .feed .fd-actions .btn { display: inline-block; text-align: center; }
+
+/* Quiet like the feed: no border */
+.gh-post { border: 0; margin-bottom: 8px; }
+.gh-post:hover { background: var(--bg); }

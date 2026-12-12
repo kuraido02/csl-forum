@@ -1,10 +1,10 @@
-/* The bar: sticky at the top, maroon with a thin gold line under it */
+/* The bar: sticky at the top, neutral (white / black) with a thin line under it */
 .tv-nav {
   position: sticky;
   top: 0;
   z-index: 50;
   background: var(--nav-bg);
-  border-bottom: 3px solid var(--gold);
+  border-bottom: 1px solid var(--border);
 }
 
 /* One row on every screen size: logo | search | buttons */
@@ -19,17 +19,17 @@
 
 .tv-logo { flex: none; display: flex; align-items: center; }
 .tv-logo img { width: auto; }
-.tv-logo-mark { display: block; height: 36px; }  /* phones: the T */
-.tv-logo-full { display: none; height: 30px; }   /* wide screens: the wordmark */
+.tv-logo-mark { display: block; height: 34px; }  /* phones: the T */
+.tv-logo-full { display: none; height: 28px; }   /* wide screens: the wordmark */
 
-/* The search takes all the free space between the logo and the buttons.
-   min-width: 0 lets it shrink on small phones instead of pushing the buttons out. */
+/* The search takes all the free space between the logo and the buttons */
 .tv-search { flex: 1 1 auto; min-width: 0; }
 .tv-search input {
   height: 40px;
   padding: 0 18px;
   border: 0;
   border-radius: var(--radius-pill);
+  background: var(--search-bg);
   font-size: 14px;
 }
 
@@ -40,17 +40,17 @@
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.35);
+  border: 1px solid var(--border-strong);
   background: transparent;
-  color: #fff;
+  color: var(--text);
   font-size: 16px;
   cursor: pointer;
 }
-.tv-link { color: #fff; font-weight: 700; font-size: 14px; padding: 6px 4px; }
+.tv-link { color: var(--text); font-weight: 700; font-size: 14px; padding: 6px 4px; }
 .tv-pill {
   display: inline-block;
-  background: var(--gold);
-  color: #3a0000;
+  background: var(--accent);
+  color: var(--accent-contrast);
   font-weight: 700;
   font-size: 14px;
   letter-spacing: -0.14px;

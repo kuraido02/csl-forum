@@ -9,6 +9,9 @@ function Navbar({ user, setUser }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const navigate = useNavigate();
   const { theme, toggleTheme } = useTheme();
+  // The logo follows the theme: maroon on the light bar, white on the dark bar.
+  const logoFull = theme === "dark" ? "/talavyn-logo-white.png" : "/talavyn-logo.png";
+  const logoMark = theme === "dark" ? "/talavyn-mark-white.png" : "/talavyn-mark.png";
 
   async function handleLogout() {
     await logout(); // tells the server to clear the cookie
@@ -21,8 +24,8 @@ function Navbar({ user, setUser }) {
     <header className="tv-nav">
       <div className="tv-nav-inner">
         <Link to="/" className="tv-logo" aria-label="TALAVYN home">
-          <img className="tv-logo-full" src="/talavyn-logo-white.png" alt="TALAVYN" />
-          <img className="tv-logo-mark" src="/talavyn-mark-white.png" alt="" />
+          <img className="tv-logo-full" src={logoFull} alt="TALAVYN" />
+          <img className="tv-logo-mark" src={logoMark} alt="" />
         </Link>
 
         <div className="tv-search">

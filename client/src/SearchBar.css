@@ -29,8 +29,8 @@
   height: 40px;
   padding: 0 18px;
   border-radius: var(--radius-pill);
-  background: rgba(255, 255, 255, 0.15);
-  color: #fff;
+  background: var(--search-bg);
+  color: var(--text-muted);
   font-size: 14px;
   font-weight: 600;
 }
