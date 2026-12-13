@@ -1,3 +1,5 @@
+const { getLinkPreview } = require("./linkPreview");
+
 // Turns the author columns of a row into the `author` object from the contract.
 // Works for post rows AND comment rows, because both SELECTs use the same
 // column names (author_id, author_username, author_status, ...).
@@ -34,6 +36,7 @@ function formatPost(row, { summary = false, ...extras } = {}) {
       ? { excerpt: row.body ? row.body.slice(0, 300) : null }
       : { body: row.body }),
     linkUrl: row.link_url,
+    linkPreview: getLinkPreview(row.link_url),
     imageUrl: row.image_url,
     status: row.status,
     organization: { id: row.org_id, code: row.org_code, name: row.org_name },

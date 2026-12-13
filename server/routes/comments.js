@@ -9,6 +9,15 @@ const { findFullUserById } = require("../utils/users");
 const { sendError, sendValidationError } = require("../utils/http");
 const { commentLimiter } = require("../middleware/rateLimiters");
 const { decorateComments } = require("../utils/decorate");
+const multer = require("multer");
+const fs = require("fs");
+const path = require("path");
+const {
+  detectImageType,
+  commentDir,
+  MAX_IMAGE_BYTES,
+  removeCommentImage,
+} = require("../utils/images");
 
 const router = express.Router();
 
@@ -17,97 +26,180 @@ const router = express.Router();
 const MAX_DEPTH = 6;
 const MAX_COMMENTS_PER_POST = 500;
 
-// The comment text: 1 to 2000 characters, spaces trimmed. Used for writing AND editing.
-const commentBodyRule = z
-  .string("Required.")
-  .trim()
-  .min(1, "Required.")
-  .max(2000, "Up to 2000 characters.");
+// One optional image per comment, kept in memory (max 5 MB) until we have checked it
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: MAX_IMAGE_BYTES, files: 1 },
+});
+
+// A JSON request passes through untouched. A multipart request has its text
+// fields read and its file (field "image") placed in req.file.
+function readCommentForm(req, res, next) {
+  upload.single("image")(req, res, (err) => {
+    if (!err) return next();
+
+    if (err instanceof multer.MulterError) {
+      const message =
+        err.code === "LIMIT_FILE_SIZE"
+          ? "Image must be 5 MB or smaller."
+          : "Upload one image in the field named 'image'.";
+      return sendError(res, 400, "VALIDATION_ERROR", message, { image: message });
+    }
+    next(err);
+  });
+}
+
+// The text may be empty ONLY when an image is attached (checked in the route)
+const commentTextRule = z.string("Must be text.").trim().max(2000, "Up to 2000 characters.");
 
 const createCommentSchema = z.object({
-  body: commentBodyRule,
-  // parentId is optional: missing or null means a top-level comment
+  body: commentTextRule.optional(),
+  // parentId is optional: missing, "" or null means a top-level comment.
+  // In a multipart form it arrives as text ("205"), so it is turned into a number first.
   parentId: z
-    .number("Must be a number.")
-    .int("Must be a whole number.")
-    .positive("Must be a positive number.")
-    .nullable()
+    .preprocess(
+      (value) =>
+        value === "" || value === null || value === undefined
+          ? null
+          : typeof value === "string"
+            ? Number(value)
+            : value,
+      z
+        .number("Must be a number.")
+        .int("Must be a whole number.")
+        .positive("Must be a positive number.")
+        .nullable()
+    )
     .optional(),
 });
 
-router.post("/posts/:postId/comments", requireAuth, commentLimiter, async (req, res) => {
-  try {
-    // 1. Who is commenting? Same account check as posting (but no course needed)
-    const user = await findFullUserById(req.user.id);
-    if (!user) return sendError(res, 401, "UNAUTHENTICATED", "Please log in.");
-    if (!user.school_verified_at) {
-      return sendError(
-        res,
-        403,
-        "SCHOOL_NOT_VERIFIED",
-        "Your school ID must be verified before you can comment."
-      );
-    }
+router.post(
+  "/posts/:postId/comments",
+  requireAuth,
+  commentLimiter,
+  readCommentForm,
+  async (req, res) => {
+    try {
+      // 1. Who is commenting? Same account check as posting (but no course needed)
+      const user = await findFullUserById(req.user.id);
+      if (!user) return sendError(res, 401, "UNAUTHENTICATED", "Please log in.");
+      if (!user.school_verified_at) {
+        return sendError(
+          res,
+          403,
+          "SCHOOL_NOT_VERIFIED",
+          "Your school ID must be verified before you can comment."
+        );
+      }
 
-    // 2. The post must exist AND be visible to everyone (approved, not deleted)
-    if (!/^\d+$/.test(req.params.postId)) {
-      return sendError(res, 404, "NOT_FOUND", "Post not found.");
-    }
-    const post = await findPostById(Number(req.params.postId));
-    if (!post || post.status !== "approved") {
-      return sendError(res, 404, "NOT_FOUND", "Post not found.");
-    }
+      // 2. The post must exist AND be visible to everyone (approved, not deleted)
+      if (!/^\d+$/.test(req.params.postId)) {
+        return sendError(res, 404, "NOT_FOUND", "Post not found.");
+      }
+      const post = await findPostById(Number(req.params.postId));
+      if (!post || post.status !== "approved") {
+        return sendError(res, 404, "NOT_FOUND", "Post not found.");
+      }
 
-    // 3. Validate the text and the optional parentId
-    const parsed = createCommentSchema.safeParse(req.body ?? {});
-    if (!parsed.success) return sendValidationError(res, parsed.error);
-    const { body } = parsed.data;
-    const parentId = parsed.data.parentId ?? null;
+      // 3. Validate the text and the optional parentId
+      const parsed = createCommentSchema.safeParse(req.body ?? {});
+      if (!parsed.success) return sendValidationError(res, parsed.error);
+      const body = parsed.data.body ?? "";
+      const parentId = parsed.data.parentId ?? null;
 
-    // 4. A reply: the parent must be a live comment of THIS post, not too deep
-    let depth = 1;
-    if (parentId !== null) {
-      const [parentRows] = await db.query(
-        "SELECT id, post_id, depth, deleted_at FROM comments WHERE id = ?",
-        [parentId]
-      );
-      const parent = parentRows[0];
-
-      if (!parent || parent.post_id !== post.id || parent.deleted_at !== null) {
+      // A comment needs text OR an image
+      if (body === "" && !req.file) {
         return sendError(res, 400, "VALIDATION_ERROR", "Please fix the highlighted fields.", {
-          parentId: "Reply to a comment of this post.",
+          body: "Write something or add an image.",
         });
       }
-      depth = parent.depth + 1;
-      if (depth > MAX_DEPTH) {
-        return sendError(res, 400, "VALIDATION_ERROR", "Please fix the highlighted fields.", {
-          parentId: `Replies can go at most ${MAX_DEPTH} levels deep.`,
-        });
+
+      // If there is an image, check what it REALLY is (first bytes, not the file name)
+      let imageType = null;
+      if (req.file) {
+        imageType = detectImageType(req.file.buffer);
+        if (!imageType) {
+          const message = "Only JPEG, PNG, WebP or GIF images are allowed.";
+          return sendError(res, 400, "VALIDATION_ERROR", message, { image: message });
+        }
       }
+
+      // 4. A reply: the parent must be a live comment of THIS post, not too deep
+      let depth = 1;
+      if (parentId !== null) {
+        const [parentRows] = await db.query(
+          "SELECT id, post_id, depth, deleted_at FROM comments WHERE id = ?",
+          [parentId]
+        );
+        const parent = parentRows[0];
+
+        if (!parent || parent.post_id !== post.id || parent.deleted_at !== null) {
+          return sendError(res, 400, "VALIDATION_ERROR", "Please fix the highlighted fields.", {
+            parentId: "Reply to a comment of this post.",
+          });
+        }
+        depth = parent.depth + 1;
+        if (depth > MAX_DEPTH) {
+          return sendError(res, 400, "VALIDATION_ERROR", "Please fix the highlighted fields.", {
+            parentId: `Replies can go at most ${MAX_DEPTH} levels deep.`,
+          });
+        }
+      }
+
+      // 5. A post holds at most 500 comments (deleted ones do not count)
+      const [[{ total }]] = await db.query(
+        "SELECT COUNT(*) AS total FROM comments WHERE post_id = ? AND deleted_at IS NULL",
+        [post.id]
+      );
+      if (total >= MAX_COMMENTS_PER_POST) {
+        return sendError(res, 409, "CONFLICT", "This post has reached its comment limit.");
+      }
+
+      // 6. Save the comment and its image together, or neither
+      const conn = await db.getConnection();
+      let savedFile = null;
+      let commentId;
+      try {
+        await conn.beginTransaction();
+
+        const [result] = await conn.query(
+          "INSERT INTO comments (post_id, user_id, parent_id, depth, body) VALUES (?, ?, ?, ?, ?)",
+          [post.id, user.id, parentId, depth, body]
+        );
+        commentId = result.insertId;
+
+        if (req.file) {
+          const filename = `${commentId}-${Date.now()}.${imageType}`;
+          savedFile = path.join(commentDir, filename);
+          await fs.promises.writeFile(savedFile, req.file.buffer);
+          await conn.query("INSERT INTO comment_images (comment_id, url) VALUES (?, ?)", [
+            commentId,
+            `/uploads/comments/${filename}`,
+          ]);
+        }
+
+        await conn.commit();
+      } catch (err) {
+        await conn.rollback();
+        // The database says "no comment", so the file must not stay on disk either
+        if (savedFile) fs.promises.unlink(savedFile).catch(() => {});
+        throw err;
+      } finally {
+        conn.release();
+      }
+
+      // 7. Load it back so the answer has the author, the dates and the image
+      const row = await findCommentById(commentId);
+      const comment = formatComment(row);
+      await decorateComments([comment], req.user.id);
+
+      res.status(201).json({ comment });
+    } catch (err) {
+      console.error(err);
+      sendError(res, 500, "SERVER_ERROR", "Something went wrong.");
     }
-
-    // 5. A post holds at most 500 comments (deleted ones do not count)
-    const [[{ total }]] = await db.query(
-      "SELECT COUNT(*) AS total FROM comments WHERE post_id = ? AND deleted_at IS NULL",
-      [post.id]
-    );
-    if (total >= MAX_COMMENTS_PER_POST) {
-      return sendError(res, 409, "CONFLICT", "This post has reached its comment limit.");
-    }
-
-    // 6. Save it, then load it back so the answer has the author and the dates
-    const [result] = await db.query(
-      "INSERT INTO comments (post_id, user_id, parent_id, depth, body) VALUES (?, ?, ?, ?, ?)",
-      [post.id, user.id, parentId, depth, body]
-    );
-    const row = await findCommentById(result.insertId);
-
-    res.status(201).json({ comment: formatComment(row) });
-  } catch (err) {
-    console.error(err);
-    sendError(res, 500, "SERVER_ERROR", "Something went wrong.");
   }
-});
+);
 
 // All comments of a post: one flat list, oldest first. The frontend builds the tree.
 router.get("/posts/:postId/comments", requireAuth, async (req, res) => {
@@ -168,7 +260,7 @@ router.get("/posts/:postId/comments", requireAuth, async (req, res) => {
 });
 
 // Editing: only the text can change
-const updateCommentSchema = z.object({ body: commentBodyRule });
+const updateCommentSchema = z.object({ body: commentTextRule });
 
 router.patch("/comments/:id", requireAuth, async (req, res) => {
   try {
@@ -209,6 +301,18 @@ router.patch("/comments/:id", requireAuth, async (req, res) => {
     const parsed = updateCommentSchema.safeParse(req.body ?? {});
     if (!parsed.success) return sendValidationError(res, parsed.error);
 
+    // The text may be emptied only when the comment has an image
+    if (parsed.data.body === "") {
+      const [imageRows] = await db.query("SELECT id FROM comment_images WHERE comment_id = ?", [
+        comment.id,
+      ]);
+      if (imageRows.length === 0) {
+        return sendError(res, 400, "VALIDATION_ERROR", "Please fix the highlighted fields.", {
+          body: "Required.",
+        });
+      }
+    }
+
     // 6. Save it. "deleted_at IS NULL" makes sure a comment that was deleted
     //    a moment ago cannot be changed.
     await db.query("UPDATE comments SET body = ? WHERE id = ? AND deleted_at IS NULL", [
@@ -216,9 +320,11 @@ router.patch("/comments/:id", requireAuth, async (req, res) => {
       comment.id,
     ]);
 
-    // 7. Load it again and send it back
+    // 7. Load it again (with its image) and send it back
     const row = await findCommentById(comment.id);
-    res.json({ comment: formatComment(row) });
+    const updated = formatComment(row);
+    await decorateComments([updated], req.user.id);
+    res.json({ comment: updated });
   } catch (err) {
     console.error(err);
     sendError(res, 500, "SERVER_ERROR", "Something went wrong.");
@@ -264,6 +370,12 @@ router.delete("/comments/:id", requireAuth, async (req, res) => {
       "UPDATE posts SET pinned_comment_id = NULL, updated_at = updated_at WHERE id = ? AND pinned_comment_id = ?",
       [post.id, comment.id]
     );
+
+    // The image file is not needed any more (the row stays with the soft-deleted comment)
+    const [images] = await db.query("SELECT url FROM comment_images WHERE comment_id = ?", [
+      comment.id,
+    ]);
+    images.forEach((image) => removeCommentImage(image.url));
 
     res.status(204).send();
   } catch (err) {

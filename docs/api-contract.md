@@ -866,7 +866,8 @@ Group decisions (2026-12-11): build **media first**, and apply it to **comments 
 ### Comments: images
 - `POST /posts/:postId/comments` accepts **JSON** (as today, no image) **or** `multipart/form-data` with `body`, `parentId` and one file in **`image`** (a single field; the answer still has an `images` list).
 - `400 VALIDATION_ERROR` with `fields.image` (wrong type, over 5 MB) or `fields.body` (no `body` and no image).
-- **A comment's image cannot be changed after posting.** `PATCH /comments/:id` still edits only `body` (and the body may not be emptied if the comment has no image). The author can delete the comment.
+- A comment with only an image has `"body": ""` (an empty text, not `null`). In multipart, `parentId` is sent as text (`"205"`); leave it out for a top-level comment.
+- **A comment's image cannot be changed after posting.** `PATCH /comments/:id` still edits only `body` (the body may be emptied only if the comment has an image). The answer includes `images`. The author can delete the comment.
 - When a comment is deleted (by the author, or by a moderator or admin), its image file is deleted too and `images` becomes `[]` in the placeholder.
 - The 30 comments per hour limit counts comments with images the same way.
 

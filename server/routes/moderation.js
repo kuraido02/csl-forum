@@ -13,6 +13,7 @@ const {
 const { decoratePosts } = require("../utils/decorate");
 const { z } = require("zod");
 const { sendError, sendValidationError } = require("../utils/http");
+const { removeCommentImage } = require("../utils/images");
 
 const router = express.Router();
 
@@ -322,6 +323,11 @@ router.delete("/comments/:id", requireAuth, requireModerator, async (req, res) =
     );
 
     await conn.commit();
+    // The image file is not needed any more
+    const [images] = await db.query("SELECT url FROM comment_images WHERE comment_id = ?", [
+      comment.id,
+    ]);
+    images.forEach((image) => removeCommentImage(image.url));
     res.status(204).send();
   } catch (err) {
     if (conn) await conn.rollback();

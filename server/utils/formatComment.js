@@ -17,6 +17,7 @@ function formatComment(row, { pinned = false } = {}) {
       deletedBy: row.deleted_by_role === "author" ? "author" : "moderator",
       pinned: false,
       author: null,
+      images: [],
       score: 0,
       myVote: null,
       createdAt: row.created_at,
@@ -34,6 +35,7 @@ function formatComment(row, { pinned = false } = {}) {
     author: formatAuthor(row),
     score: Number(row.score ?? 0),
     myVote: null, // filled in by decorateComments() when the viewer is known
+    images: [], // filled in by decorateComments() (the comment's image, if any)
     createdAt: row.created_at,
   };
 }

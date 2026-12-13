@@ -113,18 +113,34 @@ async function decoratePosts(posts, viewerId, { preview = false } = {}) {
   }
 }
 
-// The same for formatted comments. Deleted placeholders keep myVote null.
+// The image of each comment, as a Map: commentId -> [{ id, url }] (0 or 1 item).
+async function loadCommentImages(commentIds) {
+  const images = new Map();
+  if (commentIds.length === 0) return images;
+
+  const [rows] = await db.query(
+    "SELECT id, comment_id, url FROM comment_images WHERE comment_id IN (?)",
+    [commentIds]
+  );
+  for (const row of rows) {
+    images.set(row.comment_id, [{ id: row.id, url: row.url }]);
+  }
+  return images;
+}
+
+// The same for formatted comments: myVote and images. Deleted placeholders are left alone.
 async function decorateComments(comments, viewerId) {
   const live = comments.filter((comment) => !comment.deleted);
   if (live.length === 0) return;
 
-  const votes = await loadMyVotes(
-    "comment_votes",
-    "comment_id",
-    live.map((comment) => comment.id),
-    viewerId
-  );
-  for (const comment of live) comment.myVote = votes.get(comment.id) ?? null;
+  const ids = live.map((comment) => comment.id);
+  const votes = await loadMyVotes("comment_votes", "comment_id", ids, viewerId);
+  const images = await loadCommentImages(ids);
+
+  for (const comment of live) {
+    comment.myVote = votes.get(comment.id) ?? null;
+    comment.images = images.get(comment.id) ?? [];
+  }
 }
 
 module.exports = { decoratePosts, decorateComments };
