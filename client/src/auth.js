@@ -193,15 +193,16 @@ export async function getPost(id) {
   return data.post;
 }
 
-// Creates a post. It must be a multipart form (FormData), even with no image.
+// Creates a post. It must be a multipart form (FormData), even with no pictures.
 // No Content-Type header here: the browser adds it, with the boundary.
-export async function createPost(fields, imageFile) {
+export async function createPost(fields, imageFiles = []) {
   const formData = new FormData();
   formData.append("title", fields.title);
   formData.append("organizationId", fields.organizationId);
   if (fields.body) formData.append("body", fields.body);
   if (fields.linkUrl) formData.append("linkUrl", fields.linkUrl);
-  if (imageFile) formData.append("image", imageFile); // the field name must be "image"
+  // The field is named "images", once for each file (up to 5).
+  imageFiles.forEach((file) => formData.append("images", file));
   const data = await request("/posts", { method: "POST", body: formData });
   return data.post; // status is "pending"
 }
@@ -216,14 +217,17 @@ export async function getMyPosts(status = "", page = 1) {
 
 // Edits a post (author only). Send only what changed.
 // changes = { title?, organizationId?, body?, linkUrl? }. An empty "" clears body or linkUrl.
+// newFiles are ADDED to the saved pictures; removeImageIds are the ids of saved pictures to remove.
 // The post goes back to "pending".
-export async function updatePost(id, changes, imageFile, removeImage) {
+export async function updatePost(id, changes, newFiles = [], removeImageIds = []) {
   const formData = new FormData();
   for (const [key, value] of Object.entries(changes)) {
     formData.append(key, value);
   }
-  if (imageFile) formData.append("image", imageFile);               // a new image wins
-  else if (removeImage) formData.append("removeImage", "true");     // remove the current one
+  newFiles.forEach((file) => formData.append("images", file));
+  if (removeImageIds.length > 0) {
+    formData.append("removeImageIds", removeImageIds.join(",")); // like "41,42"
+  }
   const data = await request(`/posts/${id}`, { method: "PATCH", body: formData });
   return data.post;
 }

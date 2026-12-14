@@ -1,9 +1,11 @@
 import "./NewPost.css";
 import { useState, useEffect } from "react";
 import { Link, useParams, useNavigate } from "react-router-dom";
-import { getPost, getOrganizations, updatePost, fileUrl } from "./auth";
+import { getPost, getOrganizations, updatePost } from "./auth";
+import useImageList from "./useImageList";
+import ImagePicker from "./ImagePicker";
 
-const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp"];
+const MAX_IMAGES = 5;
 
 // Shows a red message under an input, only if there is one.
 function FieldError({ message }) {
@@ -21,12 +23,16 @@ function EditPost({ user }) {
   const [notFound, setNotFound] = useState(false);
   const [loadError, setLoadError] = useState("");
 
-  const [newImage, setNewImage] = useState(null);      // a replacement photo
-  const [preview, setPreview] = useState("");
-  const [removeCurrent, setRemoveCurrent] = useState(false); // remove the current photo
+  const [removedIds, setRemovedIds] = useState([]); // ids of saved pictures to remove
   const [error, setError] = useState(null);
   const [fieldErrors, setFieldErrors] = useState({});
   const [saving, setSaving] = useState(false);
+
+  // The saved pictures that stay, and how many new ones may still be added.
+  // (These hooks and values come before the early returns below, as React requires.)
+  const existing = post?.images || [];
+  const keptCount = existing.filter((i) => !removedIds.includes(i.id)).length;
+  const pictures = useImageList(MAX_IMAGES - keptCount);
 
   // Load the post and the tags together.
   useEffect(() => {
@@ -51,17 +57,6 @@ function EditPost({ user }) {
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, [id]);
-
-  // A preview address for the replacement photo.
-  useEffect(() => {
-    if (!newImage) {
-      setPreview("");
-      return;
-    }
-    const url = URL.createObjectURL(newImage);
-    setPreview(url);
-    return () => URL.revokeObjectURL(url);
-  }, [newImage]);
 
   if (loading) return <p className="np-state">Loading...</p>;
 
@@ -102,27 +97,6 @@ function EditPost({ user }) {
     setForm({ ...form, [e.target.name]: e.target.value });
   }
 
-  function handleFile(e) {
-    const file = e.target.files[0];
-    e.target.value = "";
-    if (!file) return;
-    if (!ALLOWED_TYPES.includes(file.type)) {
-      setFieldErrors({ ...fieldErrors, image: "Use a JPG, PNG or WebP photo." });
-      return;
-    }
-    if (file.size > 5 * 1024 * 1024) {
-      setFieldErrors({ ...fieldErrors, image: "Photo must be under 5 MB." });
-      return;
-    }
-    setFieldErrors({ ...fieldErrors, image: "" });
-    setNewImage(file);
-  }
-
-  function removePhoto() {
-    if (newImage) setNewImage(null);   // drop the replacement first
-    else setRemoveCurrent(true);       // otherwise remove the saved photo
-  }
-
   async function handleSubmit(e) {
     e.preventDefault();
     setError(null);
@@ -131,6 +105,7 @@ function EditPost({ user }) {
     const title = form.title.trim();
     const body = form.body.trim();
     const linkUrl = form.linkUrl.trim();
+    const newFiles = pictures.items.map((i) => i.file);
 
     const problems = {};
     if (!title) problems.title = "Write a title.";
@@ -142,10 +117,9 @@ function EditPost({ user }) {
       return;
     }
 
-    // The post must still have text, a link, or a photo after the edit.
-    const keepsCurrentImage = Boolean(post.imageUrl) && !removeCurrent;
-    if (!body && !linkUrl && !newImage && !keepsCurrentImage) {
-      setError({ code: "VALIDATION_ERROR", message: "A post needs some text, a link, or a photo." });
+    // The post must still have text, a link, or a picture after the edit.
+    if (!body && !linkUrl && keptCount + newFiles.length === 0) {
+      setError({ code: "VALIDATION_ERROR", message: "A post needs some text, a link, or a picture." });
       return;
     }
 
@@ -157,16 +131,16 @@ function EditPost({ user }) {
     }
     if (body !== (post.body || "").trim()) changes.body = body;        // "" clears it
     if (linkUrl !== (post.linkUrl || "")) changes.linkUrl = linkUrl;   // "" clears it
-    const removeImage = removeCurrent && Boolean(post.imageUrl) && !newImage;
+    const picturesChanged = newFiles.length > 0 || removedIds.length > 0;
 
-    if (Object.keys(changes).length === 0 && !newImage && !removeImage) {
+    if (Object.keys(changes).length === 0 && !picturesChanged) {
       setError({ code: "VALIDATION_ERROR", message: "You haven't changed anything yet." });
       return;
     }
 
     setSaving(true);
     try {
-      await updatePost(id, changes, newImage, removeImage);
+      await updatePost(id, changes, newFiles, removedIds);
       navigate("/posts/" + id); // the post page now shows "Pending review"
     } catch (err) {
       setError(err);
@@ -175,9 +149,6 @@ function EditPost({ user }) {
       setSaving(false);
     }
   }
-
-  const showCurrentImage = Boolean(post.imageUrl) && !removeCurrent && !newImage;
-  const hasAnyPhoto = showCurrentImage || Boolean(newImage);
 
   return (
     <main className="np">
@@ -217,28 +188,11 @@ function EditPost({ user }) {
           onChange={update} />
         <FieldError message={fieldErrors.linkUrl} />
 
-        <div className="np-photo">
-          <label className="btn outline">
-            {hasAnyPhoto ? "Replace photo" : "Add a photo"}
-            <input type="file" accept="image/jpeg,image/png,image/webp"
-              onChange={handleFile} hidden />
-          </label>
-          {hasAnyPhoto && (
-            <button type="button" className="btn outline" onClick={removePhoto}>
-              Remove photo
-            </button>
-          )}
-          {removeCurrent && !newImage && (
-            <button type="button" className="btn outline" onClick={() => setRemoveCurrent(false)}>
-              Keep the current photo
-            </button>
-          )}
-        </div>
-        {showCurrentImage && (
-          <img className="np-preview" src={fileUrl(post.imageUrl)} alt="Current photo" />
-        )}
-        {preview && <img className="np-preview" src={preview} alt="Preview of the new photo" />}
-        <FieldError message={fieldErrors.image} />
+        <ImagePicker list={pictures} max={MAX_IMAGES}
+          existing={existing} removedIds={removedIds}
+          onRemoveExisting={(imageId) => setRemovedIds([...removedIds, imageId])}
+          onRestoreExisting={(imageId) => setRemovedIds(removedIds.filter((x) => x !== imageId))}
+          serverError={fieldErrors.images || fieldErrors.removeImageIds} />
 
         {error && (
           <div className="np-error">

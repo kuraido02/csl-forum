@@ -1,0 +1,83 @@
+.gl-grid {
+  display: grid;
+  gap: 4px;
+  margin-top: 10px;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.gl-cell {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: var(--bg);
+  overflow: hidden;
+  cursor: zoom-in;
+}
+.gl-cell img { display: block; width: 100%; object-fit: cover; }
+
+/* One picture: its own shape, up to 460px tall */
+.gl-grid.n1 .gl-cell img { height: auto; max-height: 460px; }
+
+/* Two to five: a fixed-shape grid, the pictures fill their cells */
+.gl-grid:not(.n1) { aspect-ratio: 16 / 10; }
+.gl-grid:not(.n1) .gl-cell img { position: absolute; inset: 0; height: 100%; }
+
+.gl-grid.n2 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr; }
+.gl-grid.n3 { grid-template-columns: 2fr 1fr; grid-template-rows: 1fr 1fr; }
+.gl-grid.n3 .gl-cell:first-child { grid-row: 1 / 3; }
+.gl-grid.n4 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
+.gl-grid.n5 { grid-template-columns: repeat(6, 1fr); grid-template-rows: 3fr 2fr; }
+.gl-grid.n5 .gl-cell:nth-child(-n + 2) { grid-column: span 3; }
+.gl-grid.n5 .gl-cell:nth-child(n + 3) { grid-column: span 2; }
+
+.gl-tag {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.65);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+/* The full-screen viewer */
+.gl-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 200; /* above the navbar */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.92);
+}
+.gl-big { max-width: 96vw; max-height: 86vh; object-fit: contain; border-radius: 8px; }
+.gl-close,
+.gl-nav {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.15);
+  color: #fff;
+  font-size: 26px;
+  line-height: 1;
+  cursor: pointer;
+}
+.gl-close { top: 16px; right: 16px; }
+.gl-nav { top: 50%; transform: translateY(-50%); }
+.gl-nav.prev { left: 12px; }
+.gl-nav.next { right: 12px; }
+.gl-count {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+}

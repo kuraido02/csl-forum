@@ -2,7 +2,8 @@ import "./Moderation.css";
 import { useState, useEffect } from "react";
 import { Link, useParams, useNavigate } from "react-router-dom";
 import { getModerationPost, getOrganizations, reviewPost, fileUrl } from "./auth";
-import { Author, domainOf } from "./PostParts";
+import { Author, LinkBlock } from "./PostParts";
+import Gallery, { postImages } from "./Gallery";
 
 function ModerationReview() {
   const { id } = useParams();
@@ -89,7 +90,6 @@ function ModerationReview() {
     );
   }
 
-  const image = fileUrl(post.imageUrl);
   const review = post.review;
   const pending = post.status === "pending";
 
@@ -109,17 +109,8 @@ function ModerationReview() {
 
         {post.body && <p className="mod-full">{post.body}</p>}
 
-        {image && (
-          <a href={image} target="_blank" rel="noopener noreferrer">
-            <img className="fd-image mod-image" src={image} alt="" />
-          </a>
-        )}
-
-        {post.linkUrl && (
-          <a className="fd-link" href={post.linkUrl} target="_blank" rel="noopener noreferrer">
-            🔗 {domainOf(post.linkUrl)}
-          </a>
-        )}
+        <Gallery images={postImages(post)} />
+        <LinkBlock post={post} />
 
         {post.department && (
           <small className="mod-dept">

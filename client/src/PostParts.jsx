@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { fileUrl } from "./auth";
 import { useUser } from "./UserContext";
 import VoteButtons from "./VoteButtons";
+import Gallery, { postImages } from "./Gallery";
 
 // "https://www.youtube.com/watch?v=1" -> "youtube.com"
 export function domainOf(url) {
@@ -93,9 +94,30 @@ function PreviewComment({ post }) {
   );
 }
 
+// The link under a post. A YouTube link shows its thumbnail with a play button;
+// any other link is a plain text link.
+export function LinkBlock({ post }) {
+  if (!post.linkUrl) return null;
+
+  if (post.linkPreview && post.linkPreview.thumbnailUrl) {
+    return (
+      <a className="fd-video" href={post.linkUrl} target="_blank" rel="noopener noreferrer">
+        <img src={post.linkPreview.thumbnailUrl} alt="" loading="lazy" />
+        <span className="fd-play" aria-hidden="true">▶</span>
+        <span className="fd-video-site">{domainOf(post.linkUrl)}</span>
+      </a>
+    );
+  }
+
+  return (
+    <a className="fd-link" href={post.linkUrl} target="_blank" rel="noopener noreferrer">
+      🔗 {domainOf(post.linkUrl)}
+    </a>
+  );
+}
+
 // One post in a list (the feed and the profile's Posts tab).
 export function PostCard({ post }) {
-  const image = fileUrl(post.imageUrl);
   const when = new Date(post.publishedAt || post.createdAt).toLocaleDateString();
 
   return (
@@ -105,7 +127,7 @@ export function PostCard({ post }) {
         <span>•</span>
         <span>{when}</span>
         <Link className="fd-pill" to={"/organizations/" + post.organization.code}>
-        {post.organization.code}
+          {post.organization.code}
         </Link>
       </div>
 
@@ -117,13 +139,8 @@ export function PostCard({ post }) {
         </p>
       )}
 
-      {image && <img className="fd-image" src={image} alt="" />}
-
-      {post.linkUrl && (
-        <a className="fd-link" href={post.linkUrl} target="_blank" rel="noopener noreferrer">
-          🔗 {domainOf(post.linkUrl)}
-        </a>
-      )}
+      <Gallery images={postImages(post)} />
+      <LinkBlock post={post} />
 
       <PostActions post={post} />
       {post.previewComment && <PreviewComment post={post} />}

@@ -2,9 +2,11 @@ import "./NewPost.css";
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { getOrganizations, createPost } from "./auth";
+import useImageList from "./useImageList";
+import ImagePicker from "./ImagePicker";
 
 const EMPTY_FORM = { title: "", organizationId: "", body: "", linkUrl: "" };
-const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp"];
+const MAX_IMAGES = 5;
 
 // Shows a red message under an input, only if there is one.
 function FieldError({ message }) {
@@ -13,10 +15,9 @@ function FieldError({ message }) {
 
 function NewPost({ user }) {
   const [form, setForm] = useState(EMPTY_FORM);
-  const [image, setImage] = useState(null);     // the chosen file
-  const [preview, setPreview] = useState("");   // a temporary address to show it
+  const pictures = useImageList(MAX_IMAGES); // the chosen pictures
   const [organizations, setOrganizations] = useState([]);
-  const [error, setError] = useState(null);     // { code, message } for the whole form
+  const [error, setError] = useState(null); // { code, message } for the whole form
   const [fieldErrors, setFieldErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
   const [sent, setSent] = useState(false);
@@ -28,37 +29,8 @@ function NewPost({ user }) {
       .catch((err) => setError(err));
   }, []);
 
-  // Make a preview address when a photo is chosen, and clean it up afterwards.
-  useEffect(() => {
-    if (!image) {
-      setPreview("");
-      return;
-    }
-    const url = URL.createObjectURL(image); // a temporary address that points to the file
-    setPreview(url);
-    return () => URL.revokeObjectURL(url);  // frees the memory when the photo changes
-  }, [image]);
-
   function update(e) {
     setForm({ ...form, [e.target.name]: e.target.value });
-  }
-
-  function handleFile(e) {
-    const file = e.target.files[0];
-    e.target.value = ""; // lets the same file be chosen again later
-    if (!file) return;
-
-    // The same rules as the contract: jpeg/png/webp, up to 5 MB.
-    if (!ALLOWED_TYPES.includes(file.type)) {
-      setFieldErrors({ ...fieldErrors, image: "Use a JPG, PNG or WebP photo." });
-      return;
-    }
-    if (file.size > 5 * 1024 * 1024) {
-      setFieldErrors({ ...fieldErrors, image: "Photo must be under 5 MB." });
-      return;
-    }
-    setFieldErrors({ ...fieldErrors, image: "" });
-    setImage(file);
   }
 
   async function handleSubmit(e) {
@@ -80,14 +52,17 @@ function NewPost({ user }) {
       setFieldErrors(problems);
       return;
     }
-    if (!body && !linkUrl && !image) {
-      setError({ code: "VALIDATION_ERROR", message: "Add some text, a link, or a photo." });
+    if (!body && !linkUrl && pictures.items.length === 0) {
+      setError({ code: "VALIDATION_ERROR", message: "Add some text, a link, or a picture." });
       return;
     }
 
     setSubmitting(true);
     try {
-      await createPost({ title, organizationId: form.organizationId, body, linkUrl }, image);
+      await createPost(
+        { title, organizationId: form.organizationId, body, linkUrl },
+        pictures.items.map((i) => i.file)
+      );
       setSent(true);
     } catch (err) {
       setError(err);                  // the thrown { code, message, fields? }
@@ -99,7 +74,7 @@ function NewPost({ user }) {
 
   function writeAnother() {
     setForm(EMPTY_FORM);
-    setImage(null);
+    pictures.clear();
     setError(null);
     setFieldErrors({});
     setSent(false);
@@ -158,7 +133,7 @@ function NewPost({ user }) {
         <p className="hint">Pick the topic area. A moderator may correct the tag.</p>
         <FieldError message={fieldErrors.organizationId} />
 
-        <textarea name="body" placeholder="Write something... (optional if you add a link or a photo)"
+        <textarea name="body" placeholder="Write something... (optional if you add a link or a picture)"
           rows={6} maxLength={10000} value={form.body} onChange={update} />
         <FieldError message={fieldErrors.body} />
 
@@ -166,22 +141,7 @@ function NewPost({ user }) {
           value={form.linkUrl} onChange={update} />
         <FieldError message={fieldErrors.linkUrl} />
 
-        <div className="np-photo">
-          {/* The label acts as the button; the real file input is hidden */}
-          <label className="btn outline">
-            {image ? "Change photo" : "Add a photo"}
-            <input type="file" accept="image/jpeg,image/png,image/webp"
-              onChange={handleFile} hidden />
-          </label>
-          {image && (
-            <button type="button" className="btn outline" onClick={() => setImage(null)}>
-              Remove photo
-            </button>
-          )}
-          <span className="hint">JPG, PNG or WebP, up to 5 MB</span>
-        </div>
-        {preview && <img className="np-preview" src={preview} alt="Preview of your photo" />}
-        <FieldError message={fieldErrors.image} />
+        <ImagePicker list={pictures} max={MAX_IMAGES} serverError={fieldErrors.images} />
 
         {error && (
           <div className="np-error">

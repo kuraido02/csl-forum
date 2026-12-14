@@ -1,9 +1,10 @@
 import "./PostPage.css";
 import { useState, useEffect } from "react";
-import { Author, PostActions, domainOf } from "./PostParts";
+import { Author, PostActions, LinkBlock } from "./PostParts";
 import { Link, useParams, useNavigate } from "react-router-dom";
 import { getPost, deletePost, fileUrl } from "./auth";
 import CommentSection from "./Comments";
+import Gallery, { postImages } from "./Gallery";
 
 function PostPage({ user }) {
   const { id } = useParams(); // the :id from the address /posts/:id
@@ -76,7 +77,6 @@ function PostPage({ user }) {
     );
   }
 
-  const image = fileUrl(post.imageUrl);
   const date = new Date(post.publishedAt || post.createdAt).toLocaleDateString();
   const review = post.review; // only the author and moderators get this
   const isAuthor = Boolean(user) && post.author?.id === user.id;
@@ -112,17 +112,8 @@ function PostPage({ user }) {
 
         {post.body && <p className="pp-body">{post.body}</p>}
 
-        {image && (
-          <a href={image} target="_blank" rel="noopener noreferrer">
-            <img className="fd-image pp-image" src={image} alt="" />
-          </a>
-        )}
-
-        {post.linkUrl && (
-          <a className="fd-link" href={post.linkUrl} target="_blank" rel="noopener noreferrer">
-            🔗 {domainOf(post.linkUrl)}
-          </a>
-        )}
+        <Gallery images={postImages(post)} />
+        <LinkBlock post={post} />
 
         {post.status === "approved" && <PostActions post={post} />}
       </article>
