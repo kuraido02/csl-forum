@@ -1,6 +1,6 @@
 # CSL Forum — API Contract (Phase 1 + 2 + 3)
 
-> **Status 2026-12-11: Phase 4 is complete (backend and frontend). Phase 5 starts with MEDIA (section 14: several images per post, GIFs, one image per comment, video thumbnails). Section 14 is agreed on paper (round A1 done) and NOT built yet.** Earlier note, 2026-12-10: Phase 3 is complete and cycle-tested with the frontend. Phase 4 (sections 12 and 13: feed sorting, organization page, search) is agreed on paper (Round A1 done); nothing of it is built yet.** Earlier note, 2026-12-08 (night): round E (`GET /public/posts`, section 11) is written; the public may see the author's `displayName` and course code (decision 18).** Earlier note, 2026-12-08 (evening): round C3 is built and tested; round D (`DELETE /moderation/comments/:id`, section 10) is written, with the department wall decided as the POST's department (decision 17).** Earlier note, 2026-12-08: comment votes (C2) are built; round C3 adds `score`, `myVote`, `commentCount` to every post, real `score`/`myVote` to comments, and `previewComment` to every `PostSummary`.** Earlier note, 2026-12-05: post votes (`PUT` and `DELETE /posts/:id/vote`) are built (round C1); comment votes and the new post fields come in C2 and C3.** Earlier note, 2026-12-04: comments (B1 to B4) are built and tested; the pinned-comment endpoints were added to section 8 (rule 11) and are built in round B6.** Older note, 2026-12-02: sections 8–11 (Phase 3) were reviewed in Round A1 and are agreed on paper. NOTHING IS BUILT yet.** Items marked **[DEFAULT]** are proposals Ivan can still change; each one is confirmed in the round that builds it. Reviewed changes in A1: section 2 `DELETE /users/me` now says what happens to comments and votes; section 7 stray backtick removed; section 11 rate limit changed to per minute.
+> **Status 2026-12-15: Phase 5 continues with SAVE/BOOKMARK for posts and comments (section 15, DRAFT, all [DEFAULT], NOT built).** Earlier note, 2026-12-11: Phase 4 is complete (backend and frontend). Phase 5 starts with MEDIA (section 14: several images per post, GIFs, one image per comment, video thumbnails). Section 14 is agreed on paper (round A1 done) and NOT built yet.** Earlier note, 2026-12-10: Phase 3 is complete and cycle-tested with the frontend. Phase 4 (sections 12 and 13: feed sorting, organization page, search) is agreed on paper (Round A1 done); nothing of it is built yet.** Earlier note, 2026-12-08 (night): round E (`GET /public/posts`, section 11) is written; the public may see the author's `displayName` and course code (decision 18).** Earlier note, 2026-12-08 (evening): round C3 is built and tested; round D (`DELETE /moderation/comments/:id`, section 10) is written, with the department wall decided as the POST's department (decision 17).** Earlier note, 2026-12-08: comment votes (C2) are built; round C3 adds `score`, `myVote`, `commentCount` to every post, real `score`/`myVote` to comments, and `previewComment` to every `PostSummary`.** Earlier note, 2026-12-05: post votes (`PUT` and `DELETE /posts/:id/vote`) are built (round C1); comment votes and the new post fields come in C2 and C3.** Earlier note, 2026-12-04: comments (B1 to B4) are built and tested; the pinned-comment endpoints were added to section 8 (rule 11) and are built in round B6.** Older note, 2026-12-02: sections 8–11 (Phase 3) were reviewed in Round A1 and are agreed on paper. NOTHING IS BUILT yet.** Items marked **[DEFAULT]** are proposals Ivan can still change; each one is confirmed in the round that builds it. Reviewed changes in A1: section 2 `DELETE /users/me` now says what happens to comments and votes; section 7 stray backtick removed; section 11 rate limit changed to per minute.
 
 Shared agreement between **backend (server/)** and **frontend (client/)**.
 If an endpoint changes, update this file in the same pull request.
@@ -833,7 +833,7 @@ Looks in the `code` and `name` of the five organizations. No paging.
 
 ## 14. Media: images, GIFs, thumbnails (Phase 5)
 
-Group decisions (2026-12-11): build **media first**, and apply it to **comments too**. Hide posts is dropped. Tags/flairs are skipped for now. **Agreed on 2026-12-11 (round A1): 5 images per post, 1 per comment, 5 MB per file, field `images`.** NOT built yet.
+Group decisions (2026-12-11): build **media first**, and apply it to **comments too**. Hide posts is dropped. Tags/flairs are skipped for now. **Agreed on 2026-12-11 (round A1): 5 images per post, 1 per comment, 5 MB per file, field `images`.** The backend is written (2026-12-13) and waits for testing together with the frontend.
 
 ### Rules
 1. **Posts: up to 5 images** (replaces "one image"). **Comments: up to 1 image.** Allowed types: JPEG, PNG, WebP and **GIF** (animated GIFs play as they are). Max **5 MB per file**. The type is checked by the file's first bytes, never by its name.
@@ -841,7 +841,7 @@ Group decisions (2026-12-11): build **media first**, and apply it to **comments 
 3. A post still needs a title and at least one of `body`, `linkUrl`, or one image. A comment needs a `body` **or** an image.
 4. **Gallery** is a frontend display of the `images` list (the order is the order the files were sent).
 5. Images in comments are **not pre-approved** (comments are never moderated before they appear). Moderators and admins remove them by deleting the comment (section 10). Reporting comes in the reporting phase.
-6. **Link thumbnail:** only for YouTube links (`youtube.com/watch?v=`, `youtu.be/`, `youtube.com/shorts/`). The server only reads the video id from the URL and builds the thumbnail address; it **never downloads anything** from other websites. Other links have no thumbnail. A generic link preview (page title and picture of any website) is a possible later round because the server would have to fetch other websites.
+6. **Link thumbnail:** only for YouTube links (`youtube.com/watch?v=`, `youtu.be/`, `youtube.com/shorts/`). The server only reads the video id from the URL and builds the thumbnail address; it **never downloads anything** from other websites. Other links have no thumbnail. A generic link preview (page title and picture of any website) is **not built** (decided 2026-12-13: the server would have to fetch other websites, which is a security risk).
 7. Image files are public to anyone with the exact URL (checked 2026-12-10), including pending posts. Do not upload private pictures.
 
 ### The `images` field
@@ -880,6 +880,36 @@ The frontend shows the thumbnail with a play icon, and the click opens `linkUrl`
 
 ---
 
+## 15. Saved posts and saved comments (Phase 5, DRAFT)
+
+Group decision (2026-12-15): build **save/bookmark posts** and **save comments** now. Everything below is a **[DEFAULT]** proposal and NOT built yet.
+
+### Rules
+1. Saving is **private**: only you see what you saved. Nobody else can tell.
+2. Only a **school-verified** user can save (`403 SCHOOL_NOT_VERIFIED` otherwise; decided 2026-12-15). Removing a save (`DELETE`) needs no school verification.
+3. You can save a post only if you can see it as a normal reader: **approved and not deleted** (`404` otherwise). You can save a comment only if it is **live** (not deleted) under an approved post. You may save your own posts and comments.
+4. Saving twice, or removing something you did not save, is **not an error** (the calls are idempotent).
+5. If a saved post stops being visible (edited back to `pending`, rejected, or deleted) or a saved comment is deleted, it **disappears from your list**. The save is kept: when the post is approved again, it is back in your list.
+6. Limit: **200 saved posts** and **200 saved comments** per user (`409 CONFLICT` for the 201st; remove one first).
+7. **Rate limit:** 200 save or unsave actions per hour per user (`429 RATE_LIMITED`).
+
+### Endpoints
+- `PUT /posts/:id/save` 🔒 → `200` `{ "saved": true }`
+- `DELETE /posts/:id/save` 🔒 → `200` `{ "saved": false }`
+- `PUT /comments/:id/save` 🔒 → `200` `{ "saved": true }`
+- `DELETE /comments/:id/save` 🔒 → `200` `{ "saved": false }`
+- Errors: `403 SCHOOL_NOT_VERIFIED` (only `PUT`), `404 NOT_FOUND` (not visible, deleted, bad id), `409 CONFLICT` (limit), `429 RATE_LIMITED`. `DELETE` also answers `200` when nothing was saved, and works on a post that is no longer visible.
+
+### Lists (newest saved first, 20 per page)
+- `GET /saved/posts?page=1` 🔒 → `{ "items": [ ...PostSummary, each with "savedAt" ], "page": 1, "pageSize": 20, "total": 7 }`
+- `GET /saved/comments?page=1` 🔒 → `{ "items": [ ...comment, each with "savedAt" and "post": { "id": 31, "title": "..." } ], "page": 1, "pageSize": 20, "total": 3 }` (same item shape as the profile Comments tab)
+- Only visible items are listed (rule 5); `total` counts only those.
+
+### New field `saved`
+Every `post`, `PostSummary` and live `comment` gets `saved` (`true` or `false`, for the logged-in viewer). Deleted comment placeholders have `saved: false`. `previewComment` has `saved` too.
+
+---
+
 ## Frontend pages this contract supports
 
 | Page | Route | Endpoints |
@@ -895,6 +925,7 @@ The frontend shows the thumbnail with a play icon, and the click opens `linkUrl`
 | Homepage (all approved posts, filter by organization) | `/` | `GET /posts`, `GET /organizations`, vote endpoints |
 | Organization page | `/organizations/:code` | `GET /organizations/:code`, `GET /posts?organization=...&sort=...` |
 | Search results | `/search?q=` | `GET /search/posts`, `GET /search/users`, `GET /search/organizations` |
+| Saved (posts and comments tabs) | `/saved` | `GET /saved/posts`, `GET /saved/comments`, save endpoints |
 | Guest preview (not logged in) | `/` when logged out | `GET /public/posts` |
 | Post detail | `/posts/:id` | `GET /posts/:id`, `GET` and `POST /posts/:postId/comments`, `PATCH` and `DELETE /comments/:id`, `PUT` and `DELETE /posts/:postId/pinned-comment`, votes, `DELETE /moderation/comments/:id` |
 | New / edit post | `/posts/new`, `/posts/:id/edit` | `POST /posts`, `PATCH /posts/:id`, `GET /organizations` |
@@ -925,6 +956,7 @@ The frontend shows the thumbnail with a play icon, and the click opens `linkUrl`
 18. **Guest preview privacy** (2026-12-08): visitors who are not logged in may see the author's `displayName` and course code, and the `excerpt`, but never `username`, avatar, full body, link, image or comments.
 19. **Feed order** (2026-12-10, group): newest first stays the default; "popular" is the second order (`?sort=popular`) and covers only the last 7 days. Search puts title matches first.
 20. **Phase 5 scope** (2026-12-11, group): media first and also on comments; hide posts is NOT built; tags/flairs and categories are skipped for now; save/bookmark, save comments, polls and spoiler marking come after media (order to be decided).
+21. **Save/bookmark** (2026-12-15, group): posts and comments can be saved privately and listed on a Saved page (section 15, defaults to confirm).
 
 ### Assumptions to confirm (CONFIRMED)
 
