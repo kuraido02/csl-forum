@@ -179,7 +179,7 @@ function Profile({ user, isMe = true, loggedIn = true }) {
                   {c.parentId ? "Reply" : "Comment"} on{" "}
                   <Link to={"/posts/" + c.post.id + "#comment-" + c.id}>{c.post.title}</Link>
                 </small>
-                <p>{c.body}</p>
+                <p>{c.body || "📷 Picture"}</p>
                 <small>{new Date(c.createdAt).toLocaleDateString()} • 💡 {c.score}</small>
               </article>
             ))}

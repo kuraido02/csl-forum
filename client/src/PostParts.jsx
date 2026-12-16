@@ -88,7 +88,7 @@ function PreviewComment({ post }) {
       </span>
       <span className="fd-preview-text">
         <strong>{who}</strong>{" "}
-        {c.body}{c.body.length >= 200 ? "…" : ""}
+        {c.body ? c.body + (c.body.length >= 200 ? "…" : "") : "📷 Picture"}
       </span>
     </Link>
   );

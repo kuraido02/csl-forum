@@ -7,6 +7,8 @@ import {
 } from "./auth";
 import { Author } from "./PostParts";
 import VoteButtons from "./VoteButtons";
+import useImageList from "./useImageList";
+import Gallery from "./Gallery";
 
 const MAX_DEPTH = 6;      // the contract: replies go at most 6 levels deep
 const MAX_LENGTH = 2000;  // the contract: a comment has 1 to 2000 characters
@@ -47,27 +49,38 @@ function ErrorNote({ error }) {
 }
 
 // A box to write a comment, a reply, or an edit.
-// onSubmit(body) must do the work and throw the server's error if it fails.
-function CommentForm({ placeholder, initialText = "", submitLabel, onSubmit, onCancel, autoFocus }) {
+// onSubmit(body, imageFile) must do the work and throw the server's error if it fails.
+// withPicture = show the "Picture" button (not when editing: a picture can't be changed).
+// allowEmpty = the text may be empty (editing a comment that has a picture).
+function CommentForm({
+  placeholder, initialText = "", submitLabel, onSubmit, onCancel, autoFocus,
+  withPicture = true, allowEmpty = false,
+}) {
   const [text, setText] = useState(initialText);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
+  const picture = useImageList(1, "A comment can have one picture.");
+  const chosen = picture.items[0] || null;
 
   async function handleSubmit(e) {
     e.preventDefault();
     const body = text.trim();
-    if (!body) {
-      setError({ code: "VALIDATION_ERROR", message: "Write something first." });
+    if (!body && !chosen && !allowEmpty) {
+      setError({ code: "VALIDATION_ERROR", message: "Write something or add a picture." });
       return;
     }
     setError(null);
     setBusy(true);
     try {
-      await onSubmit(body);
+      await onSubmit(body, chosen ? chosen.file : null);
       setText(""); // a new comment clears the box; reply and edit forms close themselves
+      picture.clear();
     } catch (err) {
-      // fields.body or fields.parentId carry the server's reason
-      setError({ ...err, message: err.fields?.body || err.fields?.parentId || err.message });
+      // fields.body, fields.image or fields.parentId carry the server's reason
+      setError({
+        ...err,
+        message: err.fields?.body || err.fields?.image || err.fields?.parentId || err.message,
+      });
     } finally {
       setBusy(false);
     }
@@ -77,6 +90,31 @@ function CommentForm({ placeholder, initialText = "", submitLabel, onSubmit, onC
     <form className="cm-form" onSubmit={handleSubmit}>
       <textarea value={text} rows={3} maxLength={MAX_LENGTH} placeholder={placeholder}
         autoFocus={autoFocus} onChange={(e) => setText(e.target.value)} />
+
+      {withPicture && (
+        <div className="cm-attach">
+          {chosen ? (
+            <div className="cm-chosen">
+              <img src={chosen.url} alt="Your picture" />
+              <button type="button" className="cm-x" aria-label="Remove picture"
+                onClick={() => picture.remove(chosen.key)}>×</button>
+            </div>
+          ) : (
+            <label className="cm-attach-btn">
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                <rect x="3" y="5" width="18" height="14" rx="2" />
+                <circle cx="9" cy="10" r="1.5" />
+                <path d="M21 16l-5-5-8 8" />
+              </svg>
+              Picture
+              <input type="file" hidden accept="image/jpeg,image/png,image/webp,image/gif"
+                onChange={(e) => { picture.add(e.target.files); e.target.value = ""; }} />
+            </label>
+          )}
+          {picture.error && <small className="cm-attach-error">{picture.error}</small>}
+        </div>
+      )}
+
       <div className="cm-form-foot">
         <small>{text.length}/{MAX_LENGTH}</small>
         <div className="cm-actions">
@@ -129,6 +167,7 @@ function CommentItem({ comment, depth, childrenByParent, ctx }) {
   }
 
   const canWrite = user.schoolVerified;
+  const hasPicture = Array.isArray(comment.images) && comment.images.length > 0;
   const mine = comment.author && comment.author.id === user.id;
   const iAmPostAuthor = post.author && post.author.id === user.id;
   const byPostAuthor = comment.author && post.author && comment.author.id === post.author.id;
@@ -141,8 +180,8 @@ function CommentItem({ comment, depth, childrenByParent, ctx }) {
     canModerate(user) && !mine &&
     (isAdmin(user) || !post.department || post.department.id === myDepartmentId);
 
-  async function handleReply(body) {
-    await addComment(post.id, body, comment.id);
+  async function handleReply(body, file) {
+    await addComment(post.id, body, comment.id, file);
     setReplying(false);
     await reload();
   }
@@ -203,9 +242,15 @@ function CommentItem({ comment, depth, childrenByParent, ctx }) {
 
         {editing ? (
           <CommentForm initialText={comment.body} submitLabel="Save" autoFocus
+            withPicture={false} allowEmpty={hasPicture}
             onSubmit={handleEdit} onCancel={() => setEditing(false)} />
         ) : (
-          <p className="cm-body">{comment.body}</p>
+          <>
+            {comment.body && <p className="cm-body">{comment.body}</p>}
+            {hasPicture && (
+              <div className="cm-pic"><Gallery images={comment.images} /></div>
+            )}
+          </>
         )}
 
         {!editing && !confirmDelete && !removing && (
@@ -331,8 +376,8 @@ function CommentSection({ post, user }) {
     }
   }, [loading, hash]);
 
-  async function handleNewComment(body) {
-    await addComment(post.id, body);
+  async function handleNewComment(body, file) {
+    await addComment(post.id, body, undefined, file);
     await reload();
   }
 
@@ -379,7 +424,7 @@ function CommentSection({ post, user }) {
               {pinnedParent.deleted
                 ? "In reply to a deleted comment"
                 : "In reply to " + (pinnedParent.author?.displayName || "[deleted]") +
-                  ": " + snippet(pinnedParent.body)}
+                  ": " + snippet(pinnedParent.body || "📷 Picture")}
             </blockquote>
           )}
           <div className="fd-meta">
@@ -387,7 +432,7 @@ function CommentSection({ post, user }) {
             <span>•</span>
             <span>{timeAgo(pinned.createdAt)}</span>
           </div>
-          <p className="cm-body">{pinned.body}</p>
+          <p className="cm-body">{pinned.body || "📷 Picture"}</p>
           <button type="button" className="cm-link" onClick={() => jumpTo(pinned.id)}>
             Go to comment
           </button>

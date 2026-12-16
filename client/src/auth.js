@@ -305,8 +305,20 @@ export async function getComments(postId) {
   return request(`/posts/${postId}/comments`);
 }
 
-// Writes a comment. parentId makes it a reply. Returns the new comment.
-export async function addComment(postId, body, parentId) {
+// Writes a comment. parentId makes it a reply. imageFile is one optional picture.
+// Returns the new comment.
+export async function addComment(postId, body, parentId, imageFile) {
+  if (imageFile) {
+    // A picture needs a multipart form. No Content-Type header: the browser adds it.
+    const formData = new FormData();
+    formData.append("body", body); // may be "" when the comment is only a picture
+    if (parentId) formData.append("parentId", String(parentId)); // sent as text
+    formData.append("image", imageFile); // one picture, the field is named "image"
+    const data = await request(`/posts/${postId}/comments`, { method: "POST", body: formData });
+    return data.comment;
+  }
+
+  // No picture: plain JSON, as before.
   const payload = { body };
   if (parentId) payload.parentId = parentId;
   const data = await postJson(`/posts/${postId}/comments`, payload);
