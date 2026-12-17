@@ -89,4 +89,13 @@ const voteLimiter = makeLimiter({
   message: "You are voting too fast. Try again in a little while.",
 });
 
-module.exports = { loginLimiter, emailLimiter, registerLimiter, postLimiter, commentLimiter, voteLimiter, publicLimiter, searchLimiter, };
+// Saving and unsaving: 200 actions per hour per user, only successful ones count.
+const saveLimiter = makeLimiter({
+  windowMinutes: 60,
+  max: 200,
+  perUser: true,
+  onlySuccesses: true,
+  message: "Too many save actions. Please try again later.",
+});
+
+module.exports = { loginLimiter, emailLimiter, registerLimiter, postLimiter, commentLimiter, voteLimiter, publicLimiter, searchLimiter, saveLimiter, };

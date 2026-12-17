@@ -39,6 +39,8 @@ async function findPreviewComments(postIds, viewerId) {
                   WHERE cv.comment_id = cm.id) AS score,
                 (SELECT cv2.value FROM comment_votes cv2
                   WHERE cv2.comment_id = cm.id AND cv2.user_id = ?) AS my_vote,
+                (SELECT COUNT(*) FROM saved_comments sc
+                  WHERE sc.comment_id = cm.id AND sc.user_id = ?) AS my_saved,  
                 u.username AS author_username,
                 u.status   AS author_status,
                 pr.display_name AS author_display_name,
@@ -59,7 +61,7 @@ async function findPreviewComments(postIds, viewerId) {
        ) x
      ) y
      WHERE y.rn = 1`,
-    [viewerId, postIds]
+    [viewerId, viewerId, postIds]
   );
 
   for (const row of rows) {
@@ -69,6 +71,7 @@ async function findPreviewComments(postIds, viewerId) {
       createdAt: row.created_at,
       score: Number(row.score),
       myVote: row.my_vote ?? null,
+      saved: Number(row.my_saved) > 0,
       author: formatAuthor(row),
     });
   }
@@ -93,6 +96,20 @@ async function loadPostImages(postIds) {
   return images;
 }
 
+// Which of these items did the viewer save? Returns a Set of ids.
+// `table` and `column` come from our own code, never from the user.
+async function loadSaved(table, column, ids, viewerId) {
+  const saved = new Set();
+  if (ids.length === 0) return saved;
+
+  const [rows] = await db.query(
+    `SELECT ${column} AS item_id FROM ${table} WHERE user_id = ? AND ${column} IN (?)`,
+    [viewerId, ids]
+  );
+  for (const row of rows) saved.add(row.item_id);
+  return saved;
+}
+
 // Adds what depends on WHO is looking to formatted posts (one post or a list):
 //   myVote always, and previewComment when { preview: true } (for lists).
 async function decoratePosts(posts, viewerId, { preview = false } = {}) {
@@ -102,6 +119,7 @@ async function decoratePosts(posts, viewerId, { preview = false } = {}) {
   const ids = list.map((post) => post.id);
   const votes = await loadMyVotes("post_votes", "post_id", ids, viewerId);
   const images = await loadPostImages(ids);
+  const saved = await loadSaved("saved_posts", "post_id", ids, viewerId);
   const previews = preview ? await findPreviewComments(ids, viewerId) : null;
 
   for (const post of list) {
@@ -110,6 +128,7 @@ async function decoratePosts(posts, viewerId, { preview = false } = {}) {
     // imageUrl stays for the old screens: it is the first image
     post.imageUrl = post.images.length > 0 ? post.images[0].url : null;
     if (previews) post.previewComment = previews.get(post.id) ?? null;
+    post.saved = saved.has(post.id);
   }
 }
 
@@ -136,10 +155,12 @@ async function decorateComments(comments, viewerId) {
   const ids = live.map((comment) => comment.id);
   const votes = await loadMyVotes("comment_votes", "comment_id", ids, viewerId);
   const images = await loadCommentImages(ids);
+  const saved = await loadSaved("saved_comments", "comment_id", ids, viewerId);
 
   for (const comment of live) {
     comment.myVote = votes.get(comment.id) ?? null;
     comment.images = images.get(comment.id) ?? [];
+    comment.saved = saved.has(comment.id);
   }
 }
 
