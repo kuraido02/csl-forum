@@ -6,10 +6,23 @@ const { findPostById } = require("../utils/posts");
 const { findCommentById } = require("../utils/comments");
 const { findFullUserById } = require("../utils/users");
 const { sendError } = require("../utils/http");
+const { POST_SELECT } = require("../utils/posts");
+const { COMMENT_SELECT } = require("../utils/comments");
+const formatPost = require("../utils/formatPost");
+const formatComment = require("../utils/formatComment");
+const { decoratePosts, decorateComments } = require("../utils/decorate");
 
 const router = express.Router();
 
 const MAX_SAVED = 200; // saved posts, and saved comments, per user
+
+const PAGE_SIZE = 20;
+
+// "?page=3" becomes 3. Missing or invalid becomes 1.
+function readPage(value) {
+  const page = Number(value);
+  return Number.isInteger(page) && page >= 1 ? page : 1;
+}
 
 // Saving needs a school-verified account. Sends the error and returns false if not.
 async function ensureSchoolVerified(req, res) {
@@ -145,6 +158,100 @@ router.delete("/comments/:id/save", requireAuth, saveLimiter, async (req, res) =
       Number(req.params.id),
     ]);
     res.json({ saved: false });
+  } catch (err) {
+    console.error(err);
+    sendError(res, 500, "SERVER_ERROR", "Something went wrong.");
+  }
+});
+
+router.get("/saved/posts", requireAuth, async (req, res) => {
+  try {
+    const page = readPage(req.query.page);
+    const offset = (page - 1) * PAGE_SIZE;
+
+    // Only saves whose post is still visible
+    const visible = `
+      FROM saved_posts sp
+      JOIN posts p ON p.id = sp.post_id
+      WHERE sp.user_id = ? AND p.status = 'approved' AND p.deleted_at IS NULL`;
+
+    const [[{ total }]] = await db.query(`SELECT COUNT(*) AS total ${visible}`, [
+      req.user.id,
+    ]);
+
+    // Which posts are on this page, newest saved first
+    const [saved] = await db.query(
+      `SELECT sp.post_id, sp.created_at ${visible}
+       ORDER BY sp.created_at DESC, sp.post_id DESC
+       LIMIT ? OFFSET ?`,
+      [req.user.id, PAGE_SIZE, offset]
+    );
+
+    let items = [];
+    if (saved.length > 0) {
+      // Load those posts in the normal post shape
+      const ids = saved.map((row) => row.post_id);
+      const [rows] = await db.query(`${POST_SELECT} WHERE p.id IN (?)`, [ids]);
+      const byId = new Map(rows.map((row) => [row.id, formatPost(row, { summary: true })]));
+
+      // Back into saved order, plus savedAt
+      items = saved
+        .filter((row) => byId.has(row.post_id))
+        .map((row) => ({ ...byId.get(row.post_id), savedAt: row.created_at }));
+
+      await decoratePosts(items, req.user.id, { preview: true });
+    }
+
+    res.json({ items, page, pageSize: PAGE_SIZE, total });
+  } catch (err) {
+    console.error(err);
+    sendError(res, 500, "SERVER_ERROR", "Something went wrong.");
+  }
+});
+
+router.get("/saved/comments", requireAuth, async (req, res) => {
+  try {
+    const page = readPage(req.query.page);
+    const offset = (page - 1) * PAGE_SIZE;
+
+    // Only saves whose comment is live AND whose post is still visible
+    const visible = `
+      FROM saved_comments sc
+      JOIN comments c ON c.id = sc.comment_id
+      JOIN posts p ON p.id = c.post_id
+      WHERE sc.user_id = ? AND c.deleted_at IS NULL
+        AND p.status = 'approved' AND p.deleted_at IS NULL`;
+
+    const [[{ total }]] = await db.query(`SELECT COUNT(*) AS total ${visible}`, [
+      req.user.id,
+    ]);
+
+    const [saved] = await db.query(
+      `SELECT sc.comment_id, sc.created_at, p.id AS post_id, p.title AS post_title
+       ${visible}
+       ORDER BY sc.created_at DESC, sc.comment_id DESC
+       LIMIT ? OFFSET ?`,
+      [req.user.id, PAGE_SIZE, offset]
+    );
+
+    let items = [];
+    if (saved.length > 0) {
+      const ids = saved.map((row) => row.comment_id);
+      const [rows] = await db.query(`${COMMENT_SELECT} WHERE c.id IN (?)`, [ids]);
+      const byId = new Map(rows.map((row) => [row.id, formatComment(row)]));
+
+      items = saved
+        .filter((row) => byId.has(row.comment_id))
+        .map((row) => ({
+          ...byId.get(row.comment_id),
+          savedAt: row.created_at,
+          post: { id: row.post_id, title: row.post_title },
+        }));
+
+      await decorateComments(items, req.user.id);
+    }
+
+    res.json({ items, page, pageSize: PAGE_SIZE, total });
   } catch (err) {
     console.error(err);
     sendError(res, 500, "SERVER_ERROR", "Something went wrong.");
