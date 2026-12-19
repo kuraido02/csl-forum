@@ -45,7 +45,7 @@ async function ensureSchoolVerified(req, res) {
 
 // The post must exist and be visible to everyone (approved, not deleted)
 async function loadSavablePost(req, res) {
-  if (!/^\\d+$/.test(req.params.id)) {
+  if (!/^\d+$/.test(req.params.id)) {
     sendError(res, 404, "NOT_FOUND", "Post not found.");
     return null;
   }
@@ -59,7 +59,7 @@ async function loadSavablePost(req, res) {
 
 // The comment must be live, under an approved post
 async function loadSavableComment(req, res) {
-  if (!/^\\d+$/.test(req.params.id)) {
+  if (!/^\d+$/.test(req.params.id)) {
     sendError(res, 404, "NOT_FOUND", "Comment not found.");
     return null;
   }
@@ -121,7 +121,7 @@ router.put("/posts/:id/save", requireAuth, saveLimiter, async (req, res) => {
 
 router.delete("/posts/:id/save", requireAuth, saveLimiter, async (req, res) => {
   try {
-    if (!/^\\d+$/.test(req.params.id)) {
+    if (!/^\d+$/.test(req.params.id)) {
       return sendError(res, 404, "NOT_FOUND", "Post not found.");
     }
     // No visibility check: you can always remove a save, even of a hidden post
@@ -150,7 +150,7 @@ router.put("/comments/:id/save", requireAuth, saveLimiter, async (req, res) => {
 
 router.delete("/comments/:id/save", requireAuth, saveLimiter, async (req, res) => {
   try {
-    if (!/^\\d+$/.test(req.params.id)) {
+    if (!/^\d+$/.test(req.params.id)) {
       return sendError(res, 404, "NOT_FOUND", "Comment not found.");
     }
     await db.query("DELETE FROM saved_comments WHERE user_id = ? AND comment_id = ?", [
