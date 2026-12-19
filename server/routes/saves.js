@@ -237,7 +237,7 @@ router.get("/saved/comments", requireAuth, async (req, res) => {
     let items = [];
     if (saved.length > 0) {
       const ids = saved.map((row) => row.comment_id);
-      const [rows] = await db.query(`${COMMENT_SELECT} WHERE c.id IN (?)`, [ids]);
+      const [rows] = await db.query(`${COMMENT_SELECT} WHERE cm.id IN (?)`, [ids]);
       const byId = new Map(rows.map((row) => [row.id, formatComment(row)]));
 
       items = saved
