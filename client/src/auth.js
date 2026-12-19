@@ -419,3 +419,20 @@ export async function searchOrganizations(q) {
   const params = new URLSearchParams({ q });
   return request("/search/organizations?" + params.toString());
 }
+
+// Saves or un-saves something, privately. kind = "posts" or "comments".
+// saved = true saves it (school-verified accounts only); false removes the save.
+// Returns { saved: true } or { saved: false }.
+export async function setSaved(kind, id, saved) {
+  return request(`/${kind}/${id}/save`, { method: saved ? "PUT" : "DELETE" });
+}
+
+// Your saved posts, newest saved first. Returns { items (each a PostSummary with savedAt), page, pageSize, total }.
+export async function getSavedPosts(page = 1) {
+  return request(`/saved/posts?page=${page}`);
+}
+
+// Your saved comments, newest saved first. Each item has savedAt and post { id, title }.
+export async function getSavedComments(page = 1) {
+  return request(`/saved/comments?page=${page}`);
+}

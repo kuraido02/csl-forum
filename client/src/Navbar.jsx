@@ -69,6 +69,7 @@ function Navbar({ user, setUser }) {
                   <Link to="/posts/new">New post</Link>
                   <Link to="/profile">My Profile</Link>
                   <Link to="/my-posts">My Posts</Link>
+                  <Link to="/saved">Saved</Link>
                   <Link to="/edit-profile">Edit Profile</Link>
                   <Link to="/school">School Verification</Link>
                   {canModerate(user) && <Link to="/moderation">Moderation</Link>}

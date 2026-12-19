@@ -4,6 +4,7 @@ import { fileUrl } from "./auth";
 import { useUser } from "./UserContext";
 import VoteButtons from "./VoteButtons";
 import Gallery, { postImages } from "./Gallery";
+import SaveButton from "./SaveButton";
 
 // "https://www.youtube.com/watch?v=1" -> "youtube.com"
 export function domainOf(url) {
@@ -71,6 +72,15 @@ export function PostActions({ post }) {
         </svg>
         <span>{typeof count === "number" ? count : "Comments"}</span>
       </Link>
+
+      {typeof post.saved === "boolean" && (
+        <SaveButton kind="posts" id={post.id} saved={post.saved}
+          blockedReason={
+            !user ? "Log in to save."
+            : !user.schoolVerified ? "Verify your school account to save."
+            : ""
+          } />
+      )}
     </div>
   );
 }

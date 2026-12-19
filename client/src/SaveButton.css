@@ -1,0 +1,32 @@
+/* margin-left: auto pushes the bookmark to the right end of its row */
+.sb { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-left: auto; }
+
+.sb-btn {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.sb-btn:hover { background: var(--bg); color: var(--accent); }
+.sb-btn svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+
+/* Saved: a gold, filled bookmark */
+.sb-btn.active { color: var(--gold); }
+.sb-btn.active svg { fill: var(--gold); }
+
+.sb-message { max-width: 180px; color: var(--text-muted); font-size: 12px; }
+
+/* The small version, used on comments */
+.sb.small .sb-btn { width: 26px; height: 26px; }
+.sb.small svg { width: 16px; height: 16px; }

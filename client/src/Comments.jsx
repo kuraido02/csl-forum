@@ -9,6 +9,7 @@ import { Author } from "./PostParts";
 import VoteButtons from "./VoteButtons";
 import useImageList from "./useImageList";
 import Gallery from "./Gallery";
+import SaveButton from "./SaveButton";
 
 const MAX_DEPTH = 6;      // the contract: replies go at most 6 levels deep
 const MAX_LENGTH = 2000;  // the contract: a comment has 1 to 2000 characters
@@ -287,6 +288,11 @@ function CommentItem({ comment, depth, childrenByParent, ctx }) {
               <button type="button" className="cm-link" onClick={() => setRemoving(true)}>
                 Remove
               </button>
+            )}
+
+            {typeof comment.saved === "boolean" && (
+              <SaveButton kind="comments" id={comment.id} small saved={comment.saved}
+                blockedReason={!canWrite ? "Verify your school account to save." : ""} />
             )}
           </div>
         )}
