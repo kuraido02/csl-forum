@@ -98,4 +98,14 @@ const saveLimiter = makeLimiter({
   message: "Too many save actions. Please try again later.",
 });
 
-module.exports = { loginLimiter, emailLimiter, registerLimiter, postLimiter, commentLimiter, voteLimiter, publicLimiter, searchLimiter, saveLimiter, };
+// Reporting: 10 reports per hour per user. Only successful reports count,
+// so a mistake (wrong reason, already reported) does not use up your allowance.
+const reportLimiter = makeLimiter({
+  windowMinutes: 60,
+  max: 10,
+  perUser: true,
+  onlySuccesses: true,
+  message: "Too many reports. Please try again later.",
+});
+
+module.exports = { loginLimiter, emailLimiter, registerLimiter, postLimiter, commentLimiter, voteLimiter, publicLimiter, searchLimiter, saveLimiter, reportLimiter, };
