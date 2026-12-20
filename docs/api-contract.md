@@ -1,6 +1,6 @@
-# CSL Forum — API Contract (Phases 1 to 5)
+# CSL Forum — API Contract (Phases 1 to 6)
 
-> **Status 2026-12-19: Phase 5 is COMPLETE (backend and frontend, tested): media (section 14) and save/bookmark (section 15) are built and final. Polls, spoiler marking, hide posts, tags/flairs and generic link previews were dropped by group decision.** Earlier note, 2026-12-11: Phase 4 is complete (backend and frontend).** Earlier note, 2026-12-10: Phase 3 is complete and cycle-tested with the frontend. Phase 4 (sections 12 and 13: feed sorting, organization page, search) is agreed on paper (Round A1 done); nothing of it is built yet.** Earlier note, 2026-12-08 (night): round E (`GET /public/posts`, section 11) is written; the public may see the author's `displayName` and course code (decision 18).** Earlier note, 2026-12-08 (evening): round C3 is built and tested; round D (`DELETE /moderation/comments/:id`, section 10) is written, with the department wall decided as the POST's department (decision 17).** Earlier note, 2026-12-08: comment votes (C2) are built; round C3 adds `score`, `myVote`, `commentCount` to every post, real `score`/`myVote` to comments, and `previewComment` to every `PostSummary`.** Earlier note, 2026-12-05: post votes (`PUT` and `DELETE /posts/:id/vote`) are built (round C1); comment votes and the new post fields come in C2 and C3.** Earlier note, 2026-12-04: comments (B1 to B4) are built and tested; the pinned-comment endpoints were added to section 8 (rule 11) and are built in round B6.** Older note, 2026-12-02: sections 8–11 (Phase 3) were reviewed in Round A1 and are agreed on paper. NOTHING IS BUILT yet.** Items marked **[DEFAULT]** are proposals Ivan can still change; each one is confirmed in the round that builds it. Reviewed changes in A1: section 2 `DELETE /users/me` now says what happens to comments and votes; section 7 stray backtick removed; section 11 rate limit changed to per minute.
+> **Status 2026-12-20: Phase 6 (reports and blocking) is agreed on paper in sections 16 and 17 (round A1 done), NOT built yet.** Earlier note, 2026-12-19: Phase 5 is COMPLETE (backend and frontend, tested): media (section 14) and save/bookmark (section 15) are built and final. Polls, spoiler marking, hide posts, tags/flairs and generic link previews were dropped by group decision.** Earlier note, 2026-12-11: Phase 4 is complete (backend and frontend).** Earlier note, 2026-12-10: Phase 3 is complete and cycle-tested with the frontend. Phase 4 (sections 12 and 13: feed sorting, organization page, search) is agreed on paper (Round A1 done); nothing of it is built yet.** Earlier note, 2026-12-08 (night): round E (`GET /public/posts`, section 11) is written; the public may see the author's `displayName` and course code (decision 18).** Earlier note, 2026-12-08 (evening): round C3 is built and tested; round D (`DELETE /moderation/comments/:id`, section 10) is written, with the department wall decided as the POST's department (decision 17).** Earlier note, 2026-12-08: comment votes (C2) are built; round C3 adds `score`, `myVote`, `commentCount` to every post, real `score`/`myVote` to comments, and `previewComment` to every `PostSummary`.** Earlier note, 2026-12-05: post votes (`PUT` and `DELETE /posts/:id/vote`) are built (round C1); comment votes and the new post fields come in C2 and C3.** Earlier note, 2026-12-04: comments (B1 to B4) are built and tested; the pinned-comment endpoints were added to section 8 (rule 11) and are built in round B6.** Older note, 2026-12-02: sections 8–11 (Phase 3) were reviewed in Round A1 and are agreed on paper. NOTHING IS BUILT yet.** Items marked **[DEFAULT]** are proposals Ivan can still change; each one is confirmed in the round that builds it. Reviewed changes in A1: section 2 `DELETE /users/me` now says what happens to comments and votes; section 7 stray backtick removed; section 11 rate limit changed to per minute.
 
 Shared agreement between **backend (server/)** and **frontend (client/)**.
 If an endpoint changes, update this file in the same pull request.
@@ -910,6 +910,90 @@ Every `post`, `PostSummary` and live `comment` gets `saved` (`true` or `false`, 
 
 ---
 
+## 16. Reports (Phase 6)
+
+Group decisions (Ivan, 2026-12-20): build **reporting posts and comments** together with the **moderators' report queue** (delete or dismiss). Warnings and bans stay in Phase 7. Agreed on 2026-12-20 (round A1 done); NOT built yet.
+
+### Rules
+1. **Who can report:** a logged-in, **school-verified** user (`403 SCHOOL_NOT_VERIFIED`).
+2. **What can be reported:** an **approved, not deleted** post, or a **live** comment under an approved post (`404` otherwise). You cannot report your own post or comment (`403 FORBIDDEN`).
+3. **Reasons** (fixed list): `spam`, `harassment`, `inappropriate`, `misinformation`, `off_topic`, `other`. `details` is optional text up to 500 characters, **required when the reason is `other`**.
+4. **One report per person per item** while it is open: reporting again gives `409 CONFLICT`. After the moderators decided, the same person may report the same item again.
+5. **The server decides who receives the report:** the **post's department** (`posts.department_id`), for a post and for a comment under it (decision 17). The client never sends a department.
+6. **Rate limit:** 10 reports per hour per user (`429 RATE_LIMITED`), only successful ones count.
+7. **Reporters stay anonymous:** the API never shows who reported, not even to moderators. The reported author is never told about a report.
+
+### Endpoints
+- `POST /posts/:id/report` 🔒 and `POST /comments/:id/report` 🔒, body `{ "reason": "spam", "details": "optional" }` → `201` `{ "reported": true }`
+- Errors: `400 VALIDATION_ERROR` (`fields.reason`, `fields.details`), `403 SCHOOL_NOT_VERIFIED`, `403 FORBIDDEN` (own content), `404 NOT_FOUND`, `409 CONFLICT` (you already have an open report on it), `429 RATE_LIMITED`.
+
+### Moderator queue 🧑‍⚖️
+Same department wall as the post queue: a moderator sees reports of **their own department**, an admin sees all (and may add `?department=CS`). Another department's report behaves as if it does not exist (`404`).
+
+#### GET `/moderation/reports?status=open|closed&page=1`
+- `open` (default): **one row per reported item**, oldest first, with how many people reported it. `closed`: every decided report, newest decision first.
+- Items whose content is no longer visible (author deleted it, post back to pending, comment deleted) are not listed in `open`.
+- `200`
+```json
+{
+  "items": [
+    {
+      "id": 17,
+      "targetType": "comment",
+      "comment": { "...comment fields...": "...", "post": { "id": 31, "title": "An easier way to understand binary numbers" } },
+      "post": null,
+      "department": { "id": 1, "code": "CS", "name": "Computer Science Department" },
+      "reportCount": 3,
+      "reasons": { "spam": 2, "harassment": 1 },
+      "details": ["Keeps posting the same link."],
+      "firstReportedAt": "2026-12-20T08:00:00.000Z"
+    }
+  ],
+  "page": 1, "pageSize": 20, "total": 4
+}
+```
+- For `targetType: "post"`, `post` holds a PostSummary and `comment` is `null`. `details` holds up to 5 of the newest non-empty texts.
+- `closed` rows also have `decision` (`removed` or `dismissed`), `decidedBy { id, username }`, `decidedAt` and `note`.
+- `400 VALIDATION_ERROR` (`fields.status`), `403 FORBIDDEN`.
+
+#### PATCH `/moderation/reports/:id`
+`:id` is the `id` of a row of the open list. The decision closes **all open reports of that same item** at once.
+```json
+{ "decision": "remove", "note": "Insulting another student." }
+```
+- `decision`: `remove` or `dismiss`. `note` optional, up to 500 characters.
+- `remove` on a **comment**: the comment is deleted with the Round D logic (placeholder, `deletedBy: "moderator"`, pin cleared, image file removed).
+- `remove` on a **post**: the post is set to `rejected` with the `note` (**required** for a post, `400 fields.note`), and a review record is saved. The author sees the note and may correct and resubmit. Nothing is hard deleted.
+- `dismiss`: the reports are closed and the content stays.
+- `200` → `{ "closed": 3, "decision": "removed" }`
+- `404 NOT_FOUND` (missing or other department), `409 CONFLICT` (already closed, or the content is no longer visible).
+
+## 17. Blocking users (Phase 6)
+
+Group decision (Ivan, 2026-12-20): blocking **hides the user from you AND stops them from reaching you**. Agreed on 2026-12-20 (round A1 done); NOT built yet.
+
+### Rules
+1. **Blocking is private.** The blocked user is not told. Blocking needs no school verification.
+2. You cannot block yourself or an admin (`400`). You may block anyone else, also moderators (their moderator powers are not affected).
+3. **What the blocker no longer sees:** the blocked user's **posts** in the feed (new and popular), organization feeds, search posts and saved posts; the blocked user in **search users**; and their **comments**, which show as a placeholder (`blocked: true`, no text, no author, replies stay in place, like a deleted comment). A `previewComment` never comes from a blocked user. The blocked user's profile still opens (so you can unblock), but its Posts tab is empty and the user has `blockedByMe: true`.
+4. **What the blocked user can no longer do toward the blocker:** comment on the blocker's posts, reply to the blocker's comments, and vote on the blocker's posts and comments: `403 FORBIDDEN`. The blocked user can still **see** the blocker's public content.
+5. Moderators and admins are **not** affected by blocks: moderation lists, the moderator queue, and the report queue show everything. Guests (`GET /public/posts`) are not affected.
+6. Limit: 200 blocked users per user (`409 CONFLICT`). Rate limit: 60 block or unblock actions per hour per user.
+7. Counts (`score`, `commentCount`) stay the same for everyone.
+
+### Endpoints
+- `PUT /users/:username/block` 🔒 → `200` `{ "blocked": true }`. Idempotent. `400` (yourself or an admin), `404` (unknown, deleted or unverified user), `409` (limit), `429`.
+- `DELETE /users/:username/block` 🔒 → `200` `{ "blocked": false }`. Idempotent.
+- `GET /blocks?page=1` 🔒 → `{ "items": [ { "id": 5, "username": "x", "displayName": "X", "avatarUrl": null, "blockedAt": "..." } ], "page": 1, "pageSize": 20, "total": 2 }` (newest first; for the blocked-users settings page)
+- `GET /users/:username` gets `blockedByMe` (`true` or `false`) for a logged-in viewer.
+
+### Comment placeholder for a blocked author
+```json
+{ "id": 205, "postId": 31, "parentId": null, "body": null, "deleted": false, "deletedBy": null, "blocked": true, "pinned": false, "author": null, "images": [], "score": 0, "myVote": null, "saved": false, "createdAt": "..." }
+```
+
+---
+
 ## Frontend pages this contract supports
 
 | Page | Route | Endpoints |
@@ -926,6 +1010,8 @@ Every `post`, `PostSummary` and live `comment` gets `saved` (`true` or `false`, 
 | Organization page | `/organizations/:code` | `GET /organizations/:code`, `GET /posts?organization=...&sort=...` |
 | Search results | `/search?q=` | `GET /search/posts`, `GET /search/users`, `GET /search/organizations` |
 | Saved (posts and comments tabs) | `/saved` | `GET /saved/posts`, `GET /saved/comments`, save endpoints |
+| Moderation: reports | `/moderation/reports` | `GET /moderation/reports`, `PATCH /moderation/reports/:id` |
+| Blocked users (settings) | `/settings/blocked` | `GET /blocks`, `PUT` and `DELETE /users/:username/block` |
 | Guest preview (not logged in) | `/` when logged out | `GET /public/posts` |
 | Post detail | `/posts/:id` | `GET /posts/:id`, `GET` and `POST /posts/:postId/comments`, `PATCH` and `DELETE /comments/:id`, `PUT` and `DELETE /posts/:postId/pinned-comment`, votes, `DELETE /moderation/comments/:id` |
 | New / edit post | `/posts/new`, `/posts/:id/edit` | `POST /posts`, `PATCH /posts/:id`, `GET /organizations` |
@@ -957,6 +1043,9 @@ Every `post`, `PostSummary` and live `comment` gets `saved` (`true` or `false`, 
 19. **Feed order** (2026-12-10, group): newest first stays the default; "popular" is the second order (`?sort=popular`) and covers only the last 7 days. Search puts title matches first.
 20. **Phase 5 scope** (2026-12-11, group): media first and also on comments; hide posts is NOT built; tags/flairs and categories are skipped for now; save/bookmark, save comments, polls and spoiler marking come after media (order to be decided).
 21. **Save/bookmark** (2026-12-15, group): posts and comments can be saved privately and listed on a Saved page (section 15, defaults to confirm).
+
+22. **Reports** (2026-12-20, group): posts and comments can be reported by school-verified users; the moderators of the post's department decide in a report queue (delete or dismiss). Warnings and bans stay in Phase 7 (section 16, defaults to confirm).
+23. **Blocking** (2026-12-20, group): a block hides the user from the blocker and also stops the blocked user from commenting, replying and voting toward the blocker (section 17, defaults to confirm).
 
 ### Assumptions to confirm (CONFIRMED)
 
