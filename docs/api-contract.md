@@ -1,6 +1,6 @@
-# CSL Forum — API Contract (Phase 1 + 2 + 3)
+# CSL Forum — API Contract (Phases 1 to 5)
 
-> **Status 2026-12-15: Phase 5 continues with SAVE/BOOKMARK for posts and comments (section 15, DRAFT, all [DEFAULT], NOT built).** Earlier note, 2026-12-11: Phase 4 is complete (backend and frontend). Phase 5 starts with MEDIA (section 14: several images per post, GIFs, one image per comment, video thumbnails). Section 14 is agreed on paper (round A1 done) and NOT built yet.** Earlier note, 2026-12-10: Phase 3 is complete and cycle-tested with the frontend. Phase 4 (sections 12 and 13: feed sorting, organization page, search) is agreed on paper (Round A1 done); nothing of it is built yet.** Earlier note, 2026-12-08 (night): round E (`GET /public/posts`, section 11) is written; the public may see the author's `displayName` and course code (decision 18).** Earlier note, 2026-12-08 (evening): round C3 is built and tested; round D (`DELETE /moderation/comments/:id`, section 10) is written, with the department wall decided as the POST's department (decision 17).** Earlier note, 2026-12-08: comment votes (C2) are built; round C3 adds `score`, `myVote`, `commentCount` to every post, real `score`/`myVote` to comments, and `previewComment` to every `PostSummary`.** Earlier note, 2026-12-05: post votes (`PUT` and `DELETE /posts/:id/vote`) are built (round C1); comment votes and the new post fields come in C2 and C3.** Earlier note, 2026-12-04: comments (B1 to B4) are built and tested; the pinned-comment endpoints were added to section 8 (rule 11) and are built in round B6.** Older note, 2026-12-02: sections 8–11 (Phase 3) were reviewed in Round A1 and are agreed on paper. NOTHING IS BUILT yet.** Items marked **[DEFAULT]** are proposals Ivan can still change; each one is confirmed in the round that builds it. Reviewed changes in A1: section 2 `DELETE /users/me` now says what happens to comments and votes; section 7 stray backtick removed; section 11 rate limit changed to per minute.
+> **Status 2026-12-19: Phase 5 is COMPLETE (backend and frontend, tested): media (section 14) and save/bookmark (section 15) are built and final. Polls, spoiler marking, hide posts, tags/flairs and generic link previews were dropped by group decision.** Earlier note, 2026-12-11: Phase 4 is complete (backend and frontend).** Earlier note, 2026-12-10: Phase 3 is complete and cycle-tested with the frontend. Phase 4 (sections 12 and 13: feed sorting, organization page, search) is agreed on paper (Round A1 done); nothing of it is built yet.** Earlier note, 2026-12-08 (night): round E (`GET /public/posts`, section 11) is written; the public may see the author's `displayName` and course code (decision 18).** Earlier note, 2026-12-08 (evening): round C3 is built and tested; round D (`DELETE /moderation/comments/:id`, section 10) is written, with the department wall decided as the POST's department (decision 17).** Earlier note, 2026-12-08: comment votes (C2) are built; round C3 adds `score`, `myVote`, `commentCount` to every post, real `score`/`myVote` to comments, and `previewComment` to every `PostSummary`.** Earlier note, 2026-12-05: post votes (`PUT` and `DELETE /posts/:id/vote`) are built (round C1); comment votes and the new post fields come in C2 and C3.** Earlier note, 2026-12-04: comments (B1 to B4) are built and tested; the pinned-comment endpoints were added to section 8 (rule 11) and are built in round B6.** Older note, 2026-12-02: sections 8–11 (Phase 3) were reviewed in Round A1 and are agreed on paper. NOTHING IS BUILT yet.** Items marked **[DEFAULT]** are proposals Ivan can still change; each one is confirmed in the round that builds it. Reviewed changes in A1: section 2 `DELETE /users/me` now says what happens to comments and votes; section 7 stray backtick removed; section 11 rate limit changed to per minute.
 
 Shared agreement between **backend (server/)** and **frontend (client/)**.
 If an endpoint changes, update this file in the same pull request.
@@ -66,7 +66,7 @@ If an endpoint changes, update this file in the same pull request.
 | `title` (post) | 1–200 chars |
 | `body` (post) | up to 10,000 chars |
 | `linkUrl` (post) | valid `http://` or `https://` URL, up to 2048 chars |
-| `image` (post) | image/jpeg, image/png, image/webp; max 5 MB; one image per post (Phase 5 draft: field `images`, up to 5 files, GIF added; section 14) |
+| `image` (post) | image/jpeg, image/png, image/webp; max 5 MB; one image per post (Phase 5: field `images`, up to 5 files, GIF added; section 14) |
 | `note` (review) | up to 500 chars |
 | `body` (comment) | 1–2000 chars, plain text, trimmed |
 | `reason` (comment deletion) | up to 500 chars |
@@ -411,7 +411,7 @@ The five organization tags (academic classifications for posts). Login not requi
 4. **The moderating department is decided by the server** from the **author's registered course**, never from the organization tag. The client cannot choose it; a `departmentId` sent by the client is ignored.
 5. Editing a post sends it back to `pending` (and to the moderators of the author's current department). An `approved` post that is edited disappears from the homepage until approved again. A `rejected` post is corrected and resubmitted the same way.
 6. Only the author can edit or delete a post. Deleting is permanent from the user's point of view (the record is kept internally).
-7. Only images and external links are supported (**Phase 5 draft: up to 5 images per post, GIFs included, section 14**). No video or audio uploads. A YouTube or Google Drive link is posted as a link.
+7. Only images and external links are supported (**Phase 5: up to 5 images per post, GIFs included, section 14**). No video or audio uploads. A YouTube or Google Drive link is posted as a link.
 
 ### Who can see a post
 
@@ -567,7 +567,7 @@ Everything marked **[DEFAULT]** is a proposal. Change it here before the round t
 
 1. **Who can comment, reply or vote:** a logged-in user (login already needs a verified email) who is **school-verified** (`403 SCHOOL_NOT_VERIFIED` otherwise). Same checks as posting, but **no registered course is required** (no `PROFILE_INCOMPLETE` here).
 2. Comments exist only under **approved, not deleted** posts. For any other post the answer is `404 NOT_FOUND`, same as `GET /posts/:id`.
-3. A comment is **plain text**, 1–2000 characters, trimmed. No links preview. **Phase 5 (draft, section 14): a comment may also carry one image or GIF.** **[DEFAULT]**
+3. A comment is **plain text**, 1–2000 characters, trimmed. No links preview. **Phase 5 (section 14): a comment may also carry one image or GIF.** **[DEFAULT]**
 4. **Replies:** send `parentId` (the id of the comment you answer). The parent must belong to the same post and must not be deleted. **[DEFAULT]** Replies can go at most **6 levels deep**; a deeper one is refused with `400` and `fields.parentId`. The frontend hides the Reply button at level 6.
 5. A post can hold at most **500 comments** (deleted ones do not count). The 501st gets `409 CONFLICT`. **[DEFAULT]** This is why the list is not paginated.
 6. **The author can edit and delete their own comment.** Editing shows no "edited" marker. **[DEFAULT]**
@@ -880,9 +880,9 @@ The frontend shows the thumbnail with a play icon, and the click opens `linkUrl`
 
 ---
 
-## 15. Saved posts and saved comments (Phase 5, DRAFT)
+## 15. Saved posts and saved comments (Phase 5)
 
-Group decision (2026-12-15): build **save/bookmark posts** and **save comments** now. Everything below is a **[DEFAULT]** proposal and NOT built yet.
+Group decision (2026-12-15): build **save/bookmark posts** and **save comments** now. Built and tested 2026-12-19 (the rules below are agreed; saving needs a school-verified account).
 
 ### Rules
 1. Saving is **private**: only you see what you saved. Nobody else can tell.

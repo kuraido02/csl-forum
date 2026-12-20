@@ -14,7 +14,8 @@ A school forum for students and teachers (thesis project).
 | 1 | User and account foundation (register, login, profiles, school verification) | Done | Done |
 | 2 | Core posting system, including moderation | Done (tested) | Done |
 | 3 | Comments (replies, pin), votes, moderator comment deletion, guest preview | Done (tested) | Done |
-| 4 | Feed and basic discovery (newest and popular feed, organization page, search) | Done (tested) | In progress |
+| 4 | Feed and basic discovery (newest and popular feed, organization page, search) | Done (tested) | Done |
+| 5 | Media (up to 5 images and GIFs per post, 1 image per comment, YouTube thumbnails) and saved posts and comments | Done (tested) | Done |
 
 ---
 
@@ -53,7 +54,12 @@ code .
    & "C:\xampp\mysql\bin\mysql.exe" -u root csl_forum -e "source server/db/migrations/003_phase3_comments_votes.sql"
    & "C:\xampp\mysql\bin\mysql.exe" -u root csl_forum -e "source server/db/migrations/004_pinned_comment.sql"
    ```
-5. Check: `csl_forum` should contain the 4 Phase 1 tables plus `departments`, `courses`, `organizations`, `department_moderators`, `posts`, `post_reviews`, `comments`, `post_votes`, and `comment_votes` (13 tables), and the `posts` table has a `pinned_comment_id` column.
+5. Apply the Phase 5 migrations **once each, in this order** (images, then saved items). Take a fresh backup first, and never run them a second time:
+   ```
+   & "C:\xampp\mysql\bin\mysql.exe" -u root csl_forum -e "source server/db/migrations/005_phase5_media.sql"
+   & "C:\xampp\mysql\bin\mysql.exe" -u root csl_forum -e "source server/db/migrations/006_saved_items.sql"
+   ```
+6. Check: `csl_forum` should contain the 4 Phase 1 tables plus `departments`, `courses`, `organizations`, `department_moderators`, `posts`, `post_reviews`, `comments`, `post_votes`, `comment_votes`, `post_images`, `comment_images`, `saved_posts` and `saved_comments` (17 tables), and the `posts` table has a `pinned_comment_id` column.
 
 The migration adds placeholder course, department, and organization names. Replace those with the official school names before production use. Existing profile `program` values are kept but are no longer used by the API. Accounts created before Phase 2 have no course; they choose one in their profile (`PATCH /api/users/me`) before they can post.
 
@@ -130,10 +136,10 @@ csl-forum/
 │   │   ├── schema.sql     Phase 1 tables
 │   │   └── migrations/    Later database changes (run each one once, in order)
 │   ├── middleware/    requireAuth, requireAdmin, requireModerator, rate limiters
-│   ├── routes/        auth, users, verification, reference, posts, comments, votes, moderation, adminDepartments, public, search
+│   ├── routes/        auth, users, verification, reference, posts, comments, votes, saves, moderation, adminDepartments, public, search
 │   ├── scripts/       makeAdmin.js
 │   ├── utils/         helpers (errors, emails, tokens, cookies, posts, images, ...)
-│   ├── uploads/       Uploaded avatars and post images (created automatically, not in Git)
+│   ├── uploads/       Uploaded avatars, post images and comment images (created automatically, not in Git)
 │   ├── db.js          MySQL connection
 │   └── index.js       Server entry point
 └── docs/
@@ -146,12 +152,14 @@ csl-forum/
 - You cannot read the cookie. To know who is logged in, call `GET /api/auth/me` when the app loads.
 - Every error has the same shape: `{ "error": { "code", "message", "fields?" } }`. Show `message` to the user and use `fields` to mark inputs.
 - Show avatars as `http://localhost:3000` + `avatarUrl`. Post images work the same way (`http://localhost:3000` + `imageUrl`).
-- Creating or editing a post with an image is a **multipart form** (field name `image`), not JSON. Do not set the `Content-Type` header yourself; the browser adds it with the boundary.
+- Creating or editing a post with images is a **multipart form** (field name `images`, repeat it for up to 5 files; JPG, PNG, WebP or GIF, 5 MB each), not JSON. Do not set the `Content-Type` header yourself; the browser adds it with the boundary.
 - Three things are separate: the author's **course** (chosen at registration), the post's **organization tag** (chosen by the author, can be corrected by a moderator) and the **moderating department** (chosen by the server from the author's course). The frontend never sends a department.
 - In development, React can run an effect twice. The verify-email page may call the API twice with the same token; the second call returns `410`, which should not show an error after the first one succeeded.
 - Posts and comments carry `score`, `myVote` and `commentCount`. Homepage cards also carry `previewComment` (one comment to show under the card). Voting on your own post or comment is refused (`403`).
 - The homepage feed has two orders: `GET /api/posts` (newest first, the default) and `GET /api/posts?sort=popular` (best score among posts published in the last 7 days). The organization feed is the same call with `?organization=BSCS`.
 - Search needs a login: `GET /api/search/posts?q=`, `/search/users?q=` and `/search/organizations?q=`. Visitors who are not logged in only get `GET /api/public/posts` (a short preview).
+- Every post and comment has an `images` list (`[{id, url}]`); `imageUrl` is the first image. A comment can carry one image (multipart field `image`). YouTube links give a `linkPreview` thumbnail. To remove post images when editing, send `removeImageIds`.
+- Saving: `PUT` and `DELETE /api/posts/:id/save` and `/api/comments/:id/save` (school-verified accounts only, approved posts only); lists at `GET /api/saved/posts` and `GET /api/saved/comments`. Posts and comments carry `saved` (true or false). Do not offer the bookmark on posts that are not approved yet.
 - Post image files are served without login: anyone with the exact URL can open them. Do not upload anything private.
 - You can build pages with fake data first, using the example responses in the contract, and connect to the real server later.
 
