@@ -10,7 +10,9 @@ const {
   findLatestReviews,
   findDepartmentsById,
 } = require("../utils/posts");
-const { decoratePosts } = require("../utils/decorate");
+const { decoratePosts, decorateComments } = require("../utils/decorate");
+const { COMMENT_SELECT } = require("../utils/comments");
+const formatComment = require("../utils/formatComment");
 const { z } = require("zod");
 const { sendError, sendValidationError } = require("../utils/http");
 const { removeCommentImage } = require("../utils/images");
@@ -335,6 +337,214 @@ router.delete("/comments/:id", requireAuth, requireModerator, async (req, res) =
     sendError(res, 500, "SERVER_ERROR", "Something went wrong.");
   } finally {
     if (conn) conn.release();
+  }
+});
+
+const REPORTS_PAGE_SIZE = 20;
+
+// Same text for the same item: used to find the reports that belong to a row
+function reportKey(targetType, postId, commentId) {
+  return targetType === "post" ? `post:${postId}` : `comment:${commentId}`;
+}
+
+router.get("/reports", requireAuth, requireModerator, async (req, res) => {
+  try {
+    // ---- 1. Read the query ----
+    const status = req.query.status === undefined ? "open" : req.query.status;
+    if (status !== "open" && status !== "closed") {
+      return res.status(400).json({
+        error: {
+          code: "VALIDATION_ERROR",
+          message: "Please fix the highlighted fields.",
+          fields: { status: "Status must be open or closed." },
+        },
+      });
+    }
+    const pageNumber = Number(req.query.page);
+    const page = Number.isInteger(pageNumber) && pageNumber >= 1 ? pageNumber : 1;
+    const offset = (page - 1) * REPORTS_PAGE_SIZE;
+
+    // ---- 2. Which department? A moderator: their own. An admin: all, or ?department=CS ----
+    let departmentId = req.moderator.departmentId;
+    if (req.moderator.isAdmin) {
+      departmentId = null;
+      if (req.query.department !== undefined) {
+        const [deps] = await db.query("SELECT id FROM departments WHERE code = ?", [
+          String(req.query.department),
+        ]);
+        if (deps.length === 0) {
+          return res.status(400).json({
+            error: {
+              code: "VALIDATION_ERROR",
+              message: "Please fix the highlighted fields.",
+              fields: { department: "Unknown department." },
+            },
+          });
+        }
+        departmentId = deps[0].id;
+      }
+    }
+
+    // ---- 3. Build the WHERE part ----
+    const conditions = [];
+    const params = [];
+    if (departmentId !== null) {
+      conditions.push("r.department_id = ?");
+      params.push(departmentId);
+    }
+    let groupBy;
+    let orderBy;
+    if (status === "open") {
+      conditions.push("r.status = 'open'");
+      // only content that can still be seen
+      conditions.push("p.status = 'approved' AND p.deleted_at IS NULL");
+      conditions.push("(r.target_type = 'post' OR cm.deleted_at IS NULL)");
+      groupBy = "r.target_type, r.post_id, r.comment_id, r.department_id";
+      orderBy = "first_reported_at ASC, id ASC";
+    } else {
+      conditions.push("r.status <> 'open'");
+      groupBy =
+        "r.target_type, r.post_id, r.comment_id, r.department_id, r.decided_by, r.decided_at";
+      orderBy = "decided_at DESC, id DESC";
+    }
+    const fromWhere = `
+      FROM reports r
+      JOIN posts p ON p.id = r.post_id
+      LEFT JOIN comments cm ON cm.id = r.comment_id
+      WHERE ${conditions.join(" AND ")}`;
+
+    // ---- 4. Count the rows, then load this page ----
+    const [[{ total }]] = await db.query(
+      `SELECT COUNT(*) AS total FROM (SELECT 1 ${fromWhere} GROUP BY ${groupBy}) AS g`,
+      params
+    );
+
+    const [groups] = await db.query(
+      `SELECT MIN(r.id) AS id, r.target_type, r.post_id, r.comment_id, r.department_id,
+              COUNT(*) AS report_count, MIN(r.created_at) AS first_reported_at,
+              MAX(r.status) AS decision_status, MAX(r.decided_at) AS decided_at,
+              MAX(r.decided_by) AS decided_by, MAX(r.decision_note) AS decision_note
+       ${fromWhere}
+       GROUP BY ${groupBy}
+       ORDER BY ${orderBy}
+       LIMIT ? OFFSET ?`,
+      [...params, REPORTS_PAGE_SIZE, offset]
+    );
+
+    if (groups.length === 0) {
+      return res.json({ items: [], page, pageSize: REPORTS_PAGE_SIZE, total });
+    }
+
+    // ---- 5. Load the reported posts and comments ----
+    const postIds = groups.filter((g) => g.target_type === "post").map((g) => g.post_id);
+    const commentIds = groups
+      .filter((g) => g.target_type === "comment")
+      .map((g) => g.comment_id);
+    const allPostIds = [...new Set(groups.map((g) => g.post_id))];
+
+    const postsById = new Map();
+    if (postIds.length > 0) {
+      const [rows] = await db.query(`${POST_SELECT} WHERE p.id IN (?)`, [postIds]);
+      const list = rows.map((row) => formatPost(row, { summary: true }));
+      await decoratePosts(list, req.user.id, { preview: true });
+      for (const post of list) postsById.set(post.id, post);
+    }
+
+    const commentsById = new Map();
+    if (commentIds.length > 0) {
+      const [rows] = await db.query(`${COMMENT_SELECT} WHERE cm.id IN (?)`, [commentIds]);
+      const list = rows.map((row) => formatComment(row));
+      await decorateComments(list, req.user.id);
+      for (const comment of list) commentsById.set(comment.id, comment);
+    }
+
+    // titles of the posts that comments are under, departments, and deciders
+    const [titleRows] = await db.query("SELECT id, title FROM posts WHERE id IN (?)", [allPostIds]);
+    const titles = new Map(titleRows.map((row) => [row.id, row.title]));
+
+    const [depRows] = await db.query("SELECT id, code, name FROM departments WHERE id IN (?)", [
+      [...new Set(groups.map((g) => g.department_id))],
+    ]);
+    const departments = new Map(depRows.map((row) => [row.id, row]));
+
+    const deciderIds = [...new Set(groups.map((g) => g.decided_by).filter((id) => id))];
+    const deciders = new Map();
+    if (deciderIds.length > 0) {
+      const [rows] = await db.query("SELECT id, username FROM users WHERE id IN (?)", [deciderIds]);
+      for (const row of rows) deciders.set(row.id, row);
+    }
+
+    // ---- 6. The individual reports (for reasons and details) ----
+    const [reportRows] = await db.query(
+      `SELECT target_type, post_id, comment_id, reason, details, status, decided_at, created_at
+       FROM reports
+       WHERE (target_type = 'post' AND post_id IN (?))
+          OR (target_type = 'comment' AND comment_id IN (?))
+       ORDER BY created_at DESC`,
+      [postIds.length > 0 ? postIds : [0], commentIds.length > 0 ? commentIds : [0]]
+    );
+
+    // ---- 7. Build the answer ----
+    const items = [];
+    for (const g of groups) {
+      const key = reportKey(g.target_type, g.post_id, g.comment_id);
+
+      // the reports that belong to THIS row
+      const mine = reportRows.filter((r) => {
+        if (reportKey(r.target_type, r.post_id, r.comment_id) !== key) return false;
+        if (status === "open") return r.status === "open";
+        return (
+          r.status !== "open" &&
+          r.decided_at &&
+          g.decided_at &&
+          new Date(r.decided_at).getTime() === new Date(g.decided_at).getTime()
+        );
+      });
+
+      const reasons = {};
+      const details = [];
+      for (const r of mine) {
+        reasons[r.reason] = (reasons[r.reason] || 0) + 1;
+        if (r.details && details.length < 5) details.push(r.details);
+      }
+
+      let post = null;
+      let comment = null;
+      if (g.target_type === "post") {
+        post = postsById.get(g.post_id) || null;
+        if (!post) continue; // the post is gone: skip the row
+      } else {
+        const found = commentsById.get(g.comment_id);
+        if (!found) continue;
+        comment = { ...found, post: { id: g.post_id, title: titles.get(g.post_id) || null } };
+      }
+
+      const item = {
+        id: g.id,
+        targetType: g.target_type,
+        post,
+        comment,
+        department: departments.get(g.department_id) || null,
+        reportCount: Number(g.report_count),
+        reasons,
+        details,
+        firstReportedAt: g.first_reported_at,
+      };
+
+      if (status === "closed") {
+        item.decision = g.decision_status === "removed" ? "removed" : "dismissed";
+        item.decidedBy = deciders.get(g.decided_by) || null;
+        item.decidedAt = g.decided_at;
+        item.note = g.decision_note || null;
+      }
+
+      items.push(item);
+    }
+
+    res.json({ items, page, pageSize: REPORTS_PAGE_SIZE, total });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: { code: "SERVER_ERROR", message: "Something went wrong." } });
   }
 });
 
