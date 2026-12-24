@@ -548,4 +548,158 @@ router.get("/reports", requireAuth, requireModerator, async (req, res) => {
   }
 });
 
+// What a moderator may send when deciding a report. The note is optional; "" becomes null.
+const reportDecisionSchema = z.object({
+  decision: z.enum(["remove", "dismiss"], "Use remove or dismiss."),
+  note: z
+    .string()
+    .trim()
+    .max(500, "Up to 500 characters.")
+    .transform((value) => (value === "" ? null : value))
+    .nullable()
+    .optional(),
+});
+
+router.patch("/reports/:id", requireAuth, requireModerator, async (req, res) => {
+  let conn;
+  try {
+    // 1. The id must be a plain number, and the report must exist
+    if (!/^\d+$/.test(req.params.id)) {
+      return sendError(res, 404, "NOT_FOUND", "Report not found.");
+    }
+    const [reportRows] = await db.query(
+      `SELECT id, target_type, post_id, comment_id, department_id, status
+       FROM reports WHERE id = ?`,
+      [Number(req.params.id)]
+    );
+    const report = reportRows[0];
+    if (!report) {
+      return sendError(res, 404, "NOT_FOUND", "Report not found.");
+    }
+
+    // 2. The department wall: the report's department (the post's department).
+    //    Admins pass; for a moderator we answer 404 so they can't tell it exists.
+    if (!req.moderator.isAdmin && report.department_id !== req.moderator.departmentId) {
+      return sendError(res, 404, "NOT_FOUND", "Report not found.");
+    }
+
+    // 3. Only open reports can be decided
+    if (report.status !== "open") {
+      return sendError(res, 409, "CONFLICT", "This report is already closed.");
+    }
+
+    // 4. Validate what was sent
+    const parsed = reportDecisionSchema.safeParse(req.body ?? {});
+    if (!parsed.success) return sendValidationError(res, parsed.error);
+    const decision = parsed.data.decision;
+    const note = parsed.data.note ?? null;
+
+    // 5. The content must still be visible (approved post, live comment)
+    const post = await findPostById(report.post_id);
+    if (!post || post.status !== "approved") {
+      return sendError(res, 409, "CONFLICT", "This content is no longer available.");
+    }
+    if (report.target_type === "comment") {
+      const [commentRows] = await db.query("SELECT id, deleted_at FROM comments WHERE id = ?", [
+        report.comment_id,
+      ]);
+      if (!commentRows[0] || commentRows[0].deleted_at !== null) {
+        return sendError(res, 409, "CONFLICT", "This content is no longer available.");
+      }
+    }
+
+    // 6. Removing a POST sends it back to the author as rejected, so a note is required
+    if (decision === "remove" && report.target_type === "post" && note === null) {
+      return sendError(res, 400, "VALIDATION_ERROR", "Please fix the highlighted fields.", {
+        note: "Write a note: the author will read it.",
+      });
+    }
+
+    // 7. Everything below happens together, or not at all
+    conn = await db.getConnection();
+    await conn.beginTransaction();
+
+    // 7a. Close ALL open reports of this same item.
+    //     This text is fixed in our own code, never taken from the client.
+    const itemSql =
+      report.target_type === "post"
+        ? "target_type = 'post' AND post_id = ?"
+        : "target_type = 'comment' AND comment_id = ?";
+    const itemId = report.target_type === "post" ? report.post_id : report.comment_id;
+
+    const [closed] = await conn.query(
+      `UPDATE reports
+       SET status = ?, decided_by = ?, decided_at = NOW(), decision_note = ?
+       WHERE status = 'open' AND ${itemSql}`,
+      [decision === "remove" ? "removed" : "dismissed", req.user.id, note, itemId]
+    );
+    if (closed.affectedRows === 0) {
+      // Another moderator decided a moment ago
+      await conn.rollback();
+      return sendError(res, 409, "CONFLICT", "This report is already closed.");
+    }
+
+    // 7b. If the decision is "remove", act on the content
+    if (decision === "remove" && report.target_type === "comment") {
+      // Same logic as Round D (moderator deletes a comment)
+      const [deleted] = await conn.query(
+        `UPDATE comments
+         SET deleted_at = NOW(), deleted_by_user_id = ?, deleted_by_role = ?, deleted_reason = ?
+         WHERE id = ? AND deleted_at IS NULL`,
+        [req.user.id, req.moderator.isAdmin ? "admin" : "moderator", note, report.comment_id]
+      );
+      if (deleted.affectedRows === 0) {
+        await conn.rollback();
+        return sendError(res, 409, "CONFLICT", "This content is no longer available.");
+      }
+      // If this comment was the pinned one, remove the pin
+      await conn.query(
+        `UPDATE posts SET pinned_comment_id = NULL, updated_at = updated_at
+         WHERE id = ? AND pinned_comment_id = ?`,
+        [report.post_id, report.comment_id]
+      );
+    }
+
+    if (decision === "remove" && report.target_type === "post") {
+      // The post goes back to the author as rejected, with the note
+      const [rejected] = await conn.query(
+        `UPDATE posts SET status = 'rejected'
+         WHERE id = ? AND status = 'approved' AND deleted_at IS NULL`,
+        [post.id]
+      );
+      if (rejected.affectedRows === 0) {
+        await conn.rollback();
+        return sendError(res, 409, "CONFLICT", "This content is no longer available.");
+      }
+      await conn.query(
+        `INSERT INTO post_reviews
+           (post_id, reviewer_id, decision, organization_id_before, organization_id_after, note)
+         VALUES (?, ?, 'rejected', ?, ?, ?)`,
+        [post.id, req.user.id, post.org_id, post.org_id, note]
+      );
+    }
+
+    await conn.commit();
+
+    // 8. A removed comment's image file is not needed any more
+    if (decision === "remove" && report.target_type === "comment") {
+      const [images] = await db.query("SELECT url FROM comment_images WHERE comment_id = ?", [
+        report.comment_id,
+      ]);
+      images.forEach((image) => removeCommentImage(image.url));
+    }
+
+    res.json({
+      closed: closed.affectedRows,
+      decision: decision === "remove" ? "removed" : "dismissed",
+    });
+  } catch (err) {
+    if (conn) await conn.rollback();
+    console.error(err);
+    sendError(res, 500, "SERVER_ERROR", "Something went wrong.");
+  } finally {
+    if (conn) conn.release();
+  }
+});
+
 module.exports = router;
