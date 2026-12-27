@@ -108,4 +108,13 @@ const reportLimiter = makeLimiter({
   message: "Too many reports. Please try again later.",
 });
 
-module.exports = { loginLimiter, emailLimiter, registerLimiter, postLimiter, commentLimiter, voteLimiter, publicLimiter, searchLimiter, saveLimiter, reportLimiter, };
+// Blocking and unblocking: 60 actions per hour per user, only successful ones count.
+const blockLimiter = makeLimiter({
+  windowMinutes: 60,
+  max: 60,
+  perUser: true,
+  onlySuccesses: true,
+  message: "Too many block actions. Please try again later.",
+});
+
+module.exports = { loginLimiter, emailLimiter, registerLimiter, postLimiter, commentLimiter, voteLimiter, publicLimiter, searchLimiter, saveLimiter, reportLimiter, blockLimiter, };
