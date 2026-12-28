@@ -985,7 +985,7 @@ Group decision (Ivan, 2026-12-20): blocking **hides the user from you AND stops 
 - `PUT /users/:username/block` 🔒 → `200` `{ "blocked": true }`. Idempotent. `400` (yourself or an admin), `404` (unknown, deleted or unverified user), `409` (limit), `429`.
 - `DELETE /users/:username/block` 🔒 → `200` `{ "blocked": false }`. Idempotent.
 - `GET /blocks?page=1` 🔒 → `{ "items": [ { "id": 5, "username": "x", "displayName": "X", "avatarUrl": null, "blockedAt": "..." } ], "page": 1, "pageSize": 20, "total": 2 }` (newest first; for the blocked-users settings page)
-- `GET /users/:username` gets `blockedByMe` (`true` or `false`) for a logged-in viewer.
+- `GET /users/:username` (login still not required) gets `blockedByMe` inside the `user` object: `true` if the logged-in viewer blocked that user, `false` otherwise and for guests. When it is `true`, `GET /users/:username/posts` answers an empty list (`total: 0`).
 
 ### Comment placeholder for a blocked author
 ```json

@@ -14,6 +14,7 @@ const { removePostImage } = require("../utils/images");
 const formatPost = require("../utils/formatPost");
 const { POST_SELECT } = require("../utils/posts");
 const { decoratePosts } = require("../utils/decorate");
+const optionalAuth = require("../middleware/optionalAuth");
 
 const router = express.Router();
 
@@ -175,7 +176,7 @@ router.patch("/me", requireAuth, async (req, res) => {
   }
 });
 
-router.get("/:username", async (req, res) => {
+router.get("/:username", optionalAuth, async (req, res) => {
   try {
     const [rows] = await db.query(
       `SELECT u.id, u.username, u.role, u.school_verified_at, u.created_at,
@@ -193,6 +194,16 @@ router.get("/:username", async (req, res) => {
     const row = rows[0];
     if (!row) return sendError(res, 404, "NOT_FOUND", "User not found.");
 
+    // Did the logged-in viewer block this user? Guests are never "blocking" anyone.
+    let blockedByMe = false;
+    if (req.user) {
+      const [blockRows] = await db.query(
+        "SELECT 1 FROM user_blocks WHERE blocker_id = ? AND blocked_id = ?",
+        [req.user.id, row.id]
+      );
+      blockedByMe = blockRows.length > 0;
+    }
+
     res.json({
       user: {
         id: row.id,
@@ -200,6 +211,7 @@ router.get("/:username", async (req, res) => {
         role: row.role,
         schoolVerified: row.school_verified_at !== null,
         createdAt: row.created_at,
+        blockedByMe,
         profile: {
           displayName: row.display_name,
           bio: row.bio,
@@ -378,6 +390,15 @@ router.get("/:username/posts", requireAuth, async (req, res) => {
     if (!profileUser) return sendError(res, 404, "NOT_FOUND", "User not found.");
 
     const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
+
+    // You blocked this user: their posts are hidden from you, so the tab is empty
+    const [blockRows] = await db.query(
+      "SELECT 1 FROM user_blocks WHERE blocker_id = ? AND blocked_id = ?",
+      [req.user.id, profileUser.id]
+    );
+    if (blockRows.length > 0) {
+      return res.json({ items: [], page, pageSize: PROFILE_POSTS_PAGE_SIZE, total: 0 });
+    }
 
     // Only approved posts that are not deleted. Pending and rejected ones never show here.
     const whereSql = "p.author_id = ? AND p.status = 'approved' AND p.deleted_at IS NULL";
