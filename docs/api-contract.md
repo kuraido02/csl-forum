@@ -912,7 +912,7 @@ Every `post`, `PostSummary` and live `comment` gets `saved` (`true` or `false`, 
 
 ## 16. Reports (Phase 6)
 
-Group decisions (Ivan, 2026-12-20): build **reporting posts and comments** together with the **moderators' report queue** (delete or dismiss). Warnings and bans stay in Phase 7. Agreed on 2026-12-20 (round A1 done); NOT built yet.
+Group decisions (Ivan, 2026-12-20): build **reporting posts and comments** together with the **moderators' report queue** (delete or dismiss). Warnings and bans stay in Phase 7. Agreed on 2026-12-20 (round A1 done); built 2026-12-20 to 2026-12-24 (rounds B1 to B3).
 
 ### Rules
 1. **Who can report:** a logged-in, **school-verified** user (`403 SCHOOL_NOT_VERIFIED`).
@@ -970,13 +970,13 @@ Same department wall as the post queue: a moderator sees reports of **their own 
 
 ## 17. Blocking users (Phase 6)
 
-Group decision (Ivan, 2026-12-20): blocking **hides the user from you AND stops them from reaching you**. Agreed on 2026-12-20 (round A1 done); NOT built yet.
+Group decision (Ivan, 2026-12-20): blocking **hides the user from you AND stops them from reaching you**. Agreed on 2026-12-20 (round A1 done); built 2026-12-28 (rounds C1 to C3).
 
 ### Rules
 1. **Blocking is private.** The blocked user is not told. Blocking needs no school verification.
 2. You cannot block yourself or an admin (`400`). You may block anyone else, also moderators (their moderator powers are not affected).
-3. **What the blocker no longer sees:** the blocked user's **posts** in the feed (new and popular), organization feeds, search posts and saved posts; the blocked user in **search users**; and their **comments**, which show as a placeholder (`blocked: true`, no text, no author, replies stay in place, like a deleted comment). A `previewComment` never comes from a blocked user. The blocked user's profile still opens (so you can unblock), but its Posts tab is empty and the user has `blockedByMe: true`.
-4. **What the blocked user can no longer do toward the blocker:** comment on the blocker's posts, reply to the blocker's comments, and vote on the blocker's posts and comments: `403 FORBIDDEN`. The blocked user can still **see** the blocker's public content.
+3. **What the blocker no longer sees:** the blocked user's **posts** in the feed (new and popular), organization feeds, search posts and saved posts; the blocked user in **search users**; and their **comments**, which show as a placeholder (`blocked: true`, no text, no author, replies stay in place, like a deleted comment). A `previewComment` never comes from a blocked user. Saved posts and saved comments of blocked users are left out of the Saved lists. Every comment has a `blocked` field (`false`, or `true` for the placeholder below). If the pinned comment is hidden this way, `pinnedCommentId` is `null`. The blocked user's profile still opens (so you can unblock), but its Posts tab is empty and the user has `blockedByMe: true`.
+4. **What the blocked user can no longer do toward the blocker:** comment on the blocker's posts, reply to the blocker's comments, and vote on the blocker's posts and comments: `403 FORBIDDEN` ("You can't interact with this user."). Removing an old vote still works. The blocked user can still **see** the blocker's public content.
 5. Moderators and admins are **not** affected by blocks: moderation lists, the moderator queue, and the report queue show everything. Guests (`GET /public/posts`) are not affected.
 6. Limit: 200 blocked users per user (`409 CONFLICT`). Rate limit: 60 block or unblock actions per hour per user.
 7. Counts (`score`, `commentCount`) stay the same for everyone.

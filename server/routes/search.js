@@ -6,6 +6,7 @@ const formatPost = require("../utils/formatPost");
 const { POST_SELECT } = require("../utils/posts");
 const { decoratePosts } = require("../utils/decorate");
 const { sendError } = require("../utils/http");
+const { notBlockedSql } = require("../utils/blocks");
 
 const router = express.Router();
 
@@ -87,6 +88,8 @@ router.get("/posts", async (req, res) => {
     const words = wordConditions(search.patterns, ["p.title", "p.body"]);
     where.push(words.sql);
     params.push(...words.params);
+    where.push(notBlockedSql("p.author_id"));
+    params.push(req.user.id);
     const whereSql = where.join(" AND ");
 
     const [[{ total }]] = await db.query(
@@ -112,7 +115,7 @@ router.get("/posts", async (req, res) => {
     );
 
     const items = rows.map((row) => formatPost(row, { summary: true }));
-    await decoratePosts(items, req.user.id, { preview: true });
+    await decoratePosts(items, req.user.id, { preview: true, hideBlocked: true });
 
     res.json({ items, page, pageSize: PAGE_SIZE, total, q: search.q });
   } catch (err) {
@@ -130,14 +133,15 @@ router.get("/users", async (req, res) => {
 
     // The same users whose public profile exists
     const words = wordConditions(search.patterns, ["u.username", "pr.display_name"]);
-    const whereSql = `u.status <> 'deleted' AND u.email_verified_at IS NOT NULL AND ${words.sql}`;
+    const whereSql = `u.status <> 'deleted' AND u.email_verified_at IS NOT NULL AND ${words.sql} AND ${notBlockedSql("u.id")}`;
+    const userParams = [...words.params, req.user.id];
 
     const [[{ total }]] = await db.query(
       `SELECT COUNT(*) AS total
        FROM users u
        JOIN profiles pr ON pr.user_id = u.id
        WHERE ${whereSql}`,
-      words.params
+      userParams
     );
 
     const [rows] = await db.query(
@@ -150,7 +154,7 @@ router.get("/users", async (req, res) => {
        WHERE ${whereSql}
        ORDER BY pr.display_name ASC, u.username ASC
        LIMIT ? OFFSET ?`,
-      [...words.params, PAGE_SIZE, (page - 1) * PAGE_SIZE]
+      [...userParams, PAGE_SIZE, (page - 1) * PAGE_SIZE]
     );
 
     res.json({

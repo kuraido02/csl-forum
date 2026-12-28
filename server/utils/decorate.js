@@ -1,5 +1,6 @@
 const db = require("../db");
 const { formatAuthor } = require("./formatPost");
+const { notBlockedSql, loadBlockedIds } = require("./blocks");
 
 // The votes of ONE viewer on a list of items, as a Map: itemId -> 1 or -1.
 // `table` and `column` come from our own code below, never from the user.
@@ -20,7 +21,7 @@ async function loadMyVotes(table, column, ids, viewerId) {
 // ONE query for the whole page. For every post it picks ONE comment:
 //   1. the pinned comment (also if it is a reply), else
 //   2. the live top-level comment with the highest score (a tie: the oldest).
-async function findPreviewComments(postIds, viewerId) {
+async function findPreviewComments(postIds, viewerId, hideBlocked) {
   const previews = new Map();
   if (postIds.length === 0) return previews;
 
@@ -58,10 +59,11 @@ async function findPreviewComments(postIds, viewerId) {
          WHERE cm.post_id IN (?)
            AND cm.deleted_at IS NULL
            AND (cm.parent_id IS NULL OR cm.id = p.pinned_comment_id)
+          ${hideBlocked ? "AND " + notBlockedSql("cm.user_id") : ""}
        ) x
      ) y
      WHERE y.rn = 1`,
-    [viewerId, viewerId, postIds]
+     hideBlocked ? [viewerId, viewerId, postIds, viewerId] : [viewerId, viewerId, postIds]
   );
 
   for (const row of rows) {
@@ -112,7 +114,7 @@ async function loadSaved(table, column, ids, viewerId) {
 
 // Adds what depends on WHO is looking to formatted posts (one post or a list):
 //   myVote always, and previewComment when { preview: true } (for lists).
-async function decoratePosts(posts, viewerId, { preview = false } = {}) {
+async function decoratePosts(posts, viewerId, { preview = false, hideBlocked = false } = {}) {
   const list = Array.isArray(posts) ? posts : [posts];
   if (list.length === 0) return;
 
@@ -120,7 +122,7 @@ async function decoratePosts(posts, viewerId, { preview = false } = {}) {
   const votes = await loadMyVotes("post_votes", "post_id", ids, viewerId);
   const images = await loadPostImages(ids);
   const saved = await loadSaved("saved_posts", "post_id", ids, viewerId);
-  const previews = preview ? await findPreviewComments(ids, viewerId) : null;
+  const previews = preview ? await findPreviewComments(ids, viewerId, hideBlocked) : null;
 
   for (const post of list) {
     post.myVote = votes.get(post.id) ?? null;
@@ -148,8 +150,34 @@ async function loadCommentImages(commentIds) {
 }
 
 // The same for formatted comments: myVote and images. Deleted placeholders are left alone.
-async function decorateComments(comments, viewerId) {
-  const live = comments.filter((comment) => !comment.deleted);
+async function decorateComments(comments, viewerId, { hideBlocked = false } = {}) {
+  // Every comment says whether it is hidden because of a block
+  for (const comment of comments) comment.blocked = false;
+
+  let live = comments.filter((comment) => !comment.deleted);
+
+  // Comments written by someone the viewer blocked become placeholders
+  if (hideBlocked && live.length > 0) {
+    const blockedIds = await loadBlockedIds(viewerId);
+    if (blockedIds.size > 0) {
+      for (const comment of live) {
+        if (comment.author && blockedIds.has(comment.author.id)) {
+          Object.assign(comment, {
+            body: null,
+            author: null,
+            images: [],
+            score: 0,
+            myVote: null,
+            saved: false,
+            pinned: false,
+            blocked: true,
+          });
+        }
+      }
+      live = live.filter((comment) => !comment.blocked);
+    }
+  }
+
   if (live.length === 0) return;
 
   const ids = live.map((comment) => comment.id);

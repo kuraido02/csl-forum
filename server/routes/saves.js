@@ -11,6 +11,7 @@ const { COMMENT_SELECT } = require("../utils/comments");
 const formatPost = require("../utils/formatPost");
 const formatComment = require("../utils/formatComment");
 const { decoratePosts, decorateComments } = require("../utils/decorate");
+const { notBlockedSql } = require("../utils/blocks");
 
 const router = express.Router();
 
@@ -173,9 +174,11 @@ router.get("/saved/posts", requireAuth, async (req, res) => {
     const visible = `
       FROM saved_posts sp
       JOIN posts p ON p.id = sp.post_id
-      WHERE sp.user_id = ? AND p.status = 'approved' AND p.deleted_at IS NULL`;
+      WHERE sp.user_id = ? AND p.status = 'approved' AND p.deleted_at IS NULL
+        AND ${notBlockedSql("p.author_id")}`;
 
     const [[{ total }]] = await db.query(`SELECT COUNT(*) AS total ${visible}`, [
+      req.user.id,
       req.user.id,
     ]);
 
@@ -184,7 +187,7 @@ router.get("/saved/posts", requireAuth, async (req, res) => {
       `SELECT sp.post_id, sp.created_at ${visible}
        ORDER BY sp.created_at DESC, sp.post_id DESC
        LIMIT ? OFFSET ?`,
-      [req.user.id, PAGE_SIZE, offset]
+      [req.user.id, req.user.id, PAGE_SIZE, offset]
     );
 
     let items = [];
@@ -199,7 +202,7 @@ router.get("/saved/posts", requireAuth, async (req, res) => {
         .filter((row) => byId.has(row.post_id))
         .map((row) => ({ ...byId.get(row.post_id), savedAt: row.created_at }));
 
-      await decoratePosts(items, req.user.id, { preview: true });
+      await decoratePosts(items, req.user.id, { preview: true, hideBlocked: true });
     }
 
     res.json({ items, page, pageSize: PAGE_SIZE, total });
@@ -220,18 +223,17 @@ router.get("/saved/comments", requireAuth, async (req, res) => {
       JOIN comments c ON c.id = sc.comment_id
       JOIN posts p ON p.id = c.post_id
       WHERE sc.user_id = ? AND c.deleted_at IS NULL
-        AND p.status = 'approved' AND p.deleted_at IS NULL`;
+        AND p.status = 'approved' AND p.deleted_at IS NULL
+        AND ${notBlockedSql("c.user_id")}`;
 
-    const [[{ total }]] = await db.query(`SELECT COUNT(*) AS total ${visible}`, [
-      req.user.id,
-    ]);
+    const [[{ total }]] = await db.query(`SELECT COUNT(*) AS total ${visible}`, [req.user.id, req.user.id]);
 
     const [saved] = await db.query(
       `SELECT sc.comment_id, sc.created_at, p.id AS post_id, p.title AS post_title
        ${visible}
        ORDER BY sc.created_at DESC, sc.comment_id DESC
        LIMIT ? OFFSET ?`,
-      [req.user.id, PAGE_SIZE, offset]
+      [req.user.id, req.user.id, PAGE_SIZE, offset]
     );
 
     let items = [];

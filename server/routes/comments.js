@@ -18,6 +18,7 @@ const {
   MAX_IMAGE_BYTES,
   removeCommentImage,
 } = require("../utils/images");
+const { hasBlocked } = require("../utils/blocks");
 
 const router = express.Router();
 
@@ -100,6 +101,10 @@ router.post(
       if (!post || post.status !== "approved") {
         return sendError(res, 404, "NOT_FOUND", "Post not found.");
       }
+      // The author of the post blocked you: you cannot comment on their post
+      if (await hasBlocked(post.author_id, user.id)) {
+        return sendError(res, 403, "FORBIDDEN", "You can't interact with this user.");
+      }
 
       // 3. Validate the text and the optional parentId
       const parsed = createCommentSchema.safeParse(req.body ?? {});
@@ -128,7 +133,7 @@ router.post(
       let depth = 1;
       if (parentId !== null) {
         const [parentRows] = await db.query(
-          "SELECT id, post_id, depth, deleted_at FROM comments WHERE id = ?",
+          "SELECT id, post_id, user_id, depth, deleted_at FROM comments WHERE id = ?",
           [parentId]
         );
         const parent = parentRows[0];
@@ -137,6 +142,10 @@ router.post(
           return sendError(res, 400, "VALIDATION_ERROR", "Please fix the highlighted fields.", {
             parentId: "Reply to a comment of this post.",
           });
+        }
+        // The writer of that comment blocked you: you cannot reply to them
+        if (await hasBlocked(parent.user_id, user.id)) {
+          return sendError(res, 403, "FORBIDDEN", "You can't interact with this user.");
         }
         depth = parent.depth + 1;
         if (depth > MAX_DEPTH) {
@@ -250,9 +259,13 @@ router.get("/posts/:postId/comments", requireAuth, async (req, res) => {
     const items = kept.map((row) =>
       formatComment(row, { pinned: pinnedIsLive && row.id === pinnedId })
     );
-    await decorateComments(items, req.user.id);
+    await decorateComments(items, req.user.id, { hideBlocked: true });
 
-    res.json({ items, total, pinnedCommentId: pinnedIsLive ? pinnedId : null });
+    // If the pinned comment is hidden by a block, do not point to it
+    const pinnedItem = items.find((item) => item.id === pinnedId);
+    const showPinned = pinnedIsLive && pinnedItem && !pinnedItem.blocked;
+
+    res.json({ items, total, pinnedCommentId: showPinned ? pinnedId : null });
   } catch (err) {
     console.error(err);
     sendError(res, 500, "SERVER_ERROR", "Something went wrong.");

@@ -19,6 +19,7 @@ const {
 } = require("../utils/images");
 const { postLimiter } = require("../middleware/rateLimiters");
 const { decoratePosts } = require("../utils/decorate");
+const { notBlockedSql } = require("../utils/blocks");
 
 const router = express.Router();
 
@@ -266,6 +267,11 @@ router.get("/", requireAuth, async (req, res) => {
     if (sort === "popular") {
       where.push(`p.published_at >= NOW() - INTERVAL ${POPULAR_DAYS} DAY`);
     }
+
+    // Posts of users the viewer blocked are hidden
+    where.push(notBlockedSql("p.author_id"));
+    params.push(req.user.id);
+
     const whereSql = where.join(" AND ");
 
     const [[{ total }]] = await db.query(
@@ -288,7 +294,7 @@ router.get("/", requireAuth, async (req, res) => {
     );
 
     const items = rows.map((row) => formatPost(row, { summary: true }));
-    await decoratePosts(items, req.user.id, { preview: true });
+    await decoratePosts(items, req.user.id, { preview: true, hideBlocked: true });
     res.json({ items, page, pageSize: PAGE_SIZE, total });
   } catch (err) {
     console.error(err);

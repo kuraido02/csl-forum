@@ -8,6 +8,7 @@ const { getPostScore, getCommentScore } = require("../utils/votes");
 const { findCommentById } = require("../utils/comments");
 const { voteLimiter } = require("../middleware/rateLimiters");
 const { sendError, sendValidationError } = require("../utils/http");
+const { hasBlocked } = require("../utils/blocks");
 
 const router = express.Router();
 
@@ -63,6 +64,10 @@ router.put("/posts/:id/vote", requireAuth, voteLimiter, async (req, res) => {
     // 2. You cannot vote on your own post
     if (post.author_id === req.user.id) {
       return sendError(res, 403, "FORBIDDEN", "You cannot vote on your own post.");
+    }
+    // The author of the post blocked you
+    if (await hasBlocked(post.author_id, req.user.id)) {
+      return sendError(res, 403, "FORBIDDEN", "You can't interact with this user.");
     }
 
     // 3. Same account check as commenting
@@ -138,6 +143,10 @@ router.put("/comments/:id/vote", requireAuth, voteLimiter, async (req, res) => {
     // 2. You cannot vote on your own comment
     if (comment.author_id === req.user.id) {
       return sendError(res, 403, "FORBIDDEN", "You cannot vote on your own comment.");
+    }
+    // The writer of the comment blocked you
+    if (await hasBlocked(comment.author_id, req.user.id)) {
+      return sendError(res, 403, "FORBIDDEN", "You can't interact with this user.");
     }
 
     // 3. Same account check as commenting
