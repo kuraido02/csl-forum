@@ -25,6 +25,7 @@ import { UserContext } from "./UserContext";
 import OrganizationPage from "./OrganizationPage";
 import SearchPage from "./SearchPage";
 import SavedPage from "./SavedPage";
+import ReportQueue from "./ReportQueue";
 
 function App() {
   // "user" is the logged-in user, or null if nobody is logged in.
@@ -72,6 +73,7 @@ function App() {
         <Route path="/organizations/:code" element={user ? <OrganizationPage /> : <Navigate to="/login" />} />
         <Route path="/search" element={user ? <SearchPage /> : <Navigate to="/login" />} />
         <Route path="/saved" element={user ? <SavedPage /> : <Navigate to="/login" />} />
+        <Route path="/moderation/reports" element={user && canModerate(user) ? <ReportQueue user={user} /> : <Navigate to="/" />} />
 
         <Route path="/admin/verifications" element={user && isAdmin(user) ? <AdminVerifications /> : <Navigate to="/" />} />
         <Route path="/admin/moderators" element={user && isAdmin(user) ? <AdminModerators /> : <Navigate to="/" />} />

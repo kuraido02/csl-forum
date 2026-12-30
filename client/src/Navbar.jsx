@@ -73,6 +73,7 @@ function Navbar({ user, setUser }) {
                   <Link to="/edit-profile">Edit Profile</Link>
                   <Link to="/school">School Verification</Link>
                   {canModerate(user) && <Link to="/moderation">Moderation</Link>}
+                  {canModerate(user) && <Link to="/moderation/reports">Reports</Link>}
                   {isAdmin(user) && <Link to="/admin/verifications">Verification requests</Link>}
                   {isAdmin(user) && <Link to="/admin/moderators">Moderators</Link>}
                   <Link to="/settings">Settings</Link>

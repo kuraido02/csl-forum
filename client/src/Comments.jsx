@@ -10,6 +10,7 @@ import VoteButtons from "./VoteButtons";
 import useImageList from "./useImageList";
 import Gallery from "./Gallery";
 import SaveButton from "./SaveButton";
+import { ReportButton } from "./ReportDialog";
 
 const MAX_DEPTH = 6;      // the contract: replies go at most 6 levels deep
 const MAX_LENGTH = 2000;  // the contract: a comment has 1 to 2000 characters
@@ -289,6 +290,8 @@ function CommentItem({ comment, depth, childrenByParent, ctx }) {
                 Remove
               </button>
             )}
+
+            {!mine && <ReportButton kind="comments" id={comment.id} asLink />}
 
             {typeof comment.saved === "boolean" && (
               <SaveButton kind="comments" id={comment.id} small saved={comment.saved}

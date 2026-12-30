@@ -1,0 +1,94 @@
+/* The flag under a post */
+.rp-btn {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.rp-btn:hover { background: var(--bg); color: #d64545; }
+.rp-btn svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The box */
+.rp-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  background: rgba(0, 0, 0, 0.5);
+}
+.rp-card {
+  position: relative;
+  width: 100%;
+  max-width: 440px;
+  max-height: 92vh;
+  overflow-y: auto;
+  padding: 24px;
+  background: var(--surface);
+  color: var(--text);
+  border-radius: var(--radius-lg);
+}
+.rp-card h2 { font-size: 20px; margin-bottom: 4px; }
+.rp-note { margin-bottom: 12px; color: var(--text-muted); font-size: 13px; }
+.rp-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+.rp-center { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
+.rp-center a { color: var(--accent); font-weight: 700; }
+
+/* The reasons: one row each, the chosen one gets an accent edge */
+.rp-options { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+.rp-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  cursor: pointer;
+}
+.rp-option.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.rp-option input { flex: none; width: 18px; height: 18px; padding: 0; accent-color: var(--accent); }
+.rp-option span { display: flex; flex-direction: column; }
+.rp-option small { color: var(--text-muted); font-size: 12px; }
+
+.rp-card textarea {
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  resize: vertical;
+}
+.rp-card textarea:focus { border-color: var(--accent); outline: none; }
+
+.rp-error { margin-top: 6px; color: #d64545; font-size: 13px; }
+.rp-error a { font-weight: 700; color: var(--accent); }
+.rp-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }

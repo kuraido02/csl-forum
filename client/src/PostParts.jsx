@@ -5,6 +5,7 @@ import { useUser } from "./UserContext";
 import VoteButtons from "./VoteButtons";
 import Gallery, { postImages } from "./Gallery";
 import SaveButton from "./SaveButton";
+import { ReportButton } from "./ReportDialog";
 
 // "https://www.youtube.com/watch?v=1" -> "youtube.com"
 export function domainOf(url) {
@@ -81,6 +82,8 @@ export function PostActions({ post }) {
             : ""
           } />
       )}
+
+      {user && !own && <ReportButton kind="posts" id={post.id} />}
     </div>
   );
 }

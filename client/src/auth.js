@@ -436,3 +436,33 @@ export async function getSavedPosts(page = 1) {
 export async function getSavedComments(page = 1) {
   return request(`/saved/comments?page=${page}`);
 }
+
+// Reports a post or a comment. kind = "posts" or "comments".
+// reason is one of: spam, harassment, inappropriate, misinformation, off_topic, other.
+// details is optional (up to 500 characters), but "other" needs it.
+// Returns { reported: true }.
+export async function reportItem(kind, id, reason, details) {
+  const body = { reason };
+  if (details) body.details = details;
+  return postJson(`/${kind}/${id}/report`, body);
+}
+
+// Moderator: the report queue. status = "open" (one row per reported item) or "closed".
+// department only works for admins. Returns { items, page, pageSize, total }.
+export async function getReports(status = "open", page = 1, department = "") {
+  const params = new URLSearchParams({ status, page });
+  if (department) params.set("department", department);
+  return request("/moderation/reports?" + params.toString());
+}
+
+// Moderator: decides a report row. decision = "remove" or "dismiss".
+// Removing a post needs a note (the author sees it). Returns { closed, decision }.
+export async function decideReport(id, decision, note) {
+  const body = { decision };
+  if (note) body.note = note;
+  return request(`/moderation/reports/${id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
