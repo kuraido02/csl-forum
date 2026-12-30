@@ -466,3 +466,17 @@ export async function decideReport(id, decision, note) {
     body: JSON.stringify(body),
   });
 }
+
+// Blocks or unblocks a person. blocked = true blocks (PUT), false unblocks (DELETE).
+// Returns { blocked: true } or { blocked: false }.
+export async function setBlocked(username, blocked) {
+  return request(`/users/${encodeURIComponent(username)}/block`, {
+    method: blocked ? "PUT" : "DELETE",
+  });
+}
+
+// The people you blocked, newest first. Returns { items, page, pageSize, total }.
+// Each item: { id, username, displayName, avatarUrl, blockedAt }.
+export async function getBlocks(page = 1) {
+  return request(`/blocks?page=${page}`);
+}

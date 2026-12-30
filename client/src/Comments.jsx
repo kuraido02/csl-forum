@@ -156,6 +156,17 @@ function CommentItem({ comment, depth, childrenByParent, ctx }) {
     </div>
   );
 
+  // A comment by someone you blocked: the server sends it with no text and no author.
+  // The replies under it stay in place.
+  if (comment.blocked) {
+    return (
+      <div className="cm-thread" id={"comment-" + comment.id}>
+        <p className="cm-deleted">Comment hidden (you blocked this user)</p>
+        {repliesView}
+      </div>
+    );
+  }
+
   // A deleted comment that still has replies: a placeholder keeps the thread's shape.
   if (comment.deleted) {
     return (
@@ -425,12 +436,12 @@ function CommentSection({ post, user }) {
         </div>
       )}
 
-      {pinned && !pinned.deleted && (
+      {pinned && !pinned.deleted && !pinned.blocked && (
         <div className="cm-pinned">
           <div className="cm-pinned-label">📌 Pinned by the author</div>
           {pinnedParent && (
             <blockquote className="cm-context">
-              {pinnedParent.deleted
+              {pinnedParent.deleted || pinnedParent.blocked
                 ? "In reply to a deleted comment"
                 : "In reply to " + (pinnedParent.author?.displayName || "[deleted]") +
                   ": " + snippet(pinnedParent.body || "📷 Picture")}

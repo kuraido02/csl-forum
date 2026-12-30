@@ -1,6 +1,6 @@
 import "./Profile.css";
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import PasswordInput from "./PasswordInput";
 import { changePassword, deleteAccount } from "./auth";
 
@@ -110,6 +110,14 @@ function Settings({ user, setUser }) {
           </button>
         </div>
       </form>
+
+      <div className="profile-card">
+        <h2>Blocked users</h2>
+        <p>See the people you blocked, and unblock them.</p>
+        <div className="row">
+          <Link to="/settings/blocked" className="btn outline">Manage blocked users</Link>
+        </div>
+      </div>
 
       <div className="profile-card danger-zone">
         <h2>Delete account</h2>

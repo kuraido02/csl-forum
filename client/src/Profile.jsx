@@ -4,12 +4,16 @@ import { Link } from "react-router-dom";
 import { getUserPosts, getUserComments, canModerate } from "./auth";
 import { PostCard } from "./PostParts";
 import { useUser } from "./UserContext";
+import BlockButton from "./BlockButton";
 
 // user = the person shown. isMe = it is the logged-in person's own profile.
 // loggedIn = the viewer is logged in (the Posts tab needs a login).
 function Profile({ user, isMe = true, loggedIn = true }) {
   const viewer = useUser(); // the logged-in person looking at this page
   const [tab, setTab] = useState("posts");
+
+  // Did the viewer block this person? The server tells us in user.blockedByMe.
+  const [blocked, setBlocked] = useState(Boolean(user.blockedByMe));
 
   // The Posts tab: the list, the page, and the loading state.
   const [page, setPage] = useState(1);
@@ -27,15 +31,19 @@ function Profile({ user, isMe = true, loggedIn = true }) {
   // Comments are private: the owner, and moderators and admins (the server decides).
   const canSeeComments = isMe || Boolean(viewer && canModerate(viewer));
 
+  // Blocking is for other people's profiles, never for admin accounts.
+  const canBlock = loggedIn && !isMe && user.role !== "admin";
+
   // The contract puts display name, bio, avatar and course inside user.profile.
   const profile = user.profile || {};
   const name = profile.displayName || user.username;
   const joined = new Date(user.createdAt).toLocaleDateString();
   const roleLabel = { admin: "Admin", teacher: "Teacher", student: "Student" }[user.role] || "Student";
 
-  // Loads the posts when the Posts tab is open, and again when the page changes.
+  // Loads the posts when the Posts tab is open, and again when the page changes
+  // or when the person is unblocked. A blocked person's list is empty, so it is skipped.
   useEffect(() => {
-    if (tab !== "posts" || !loggedIn) return; // nothing to load
+    if (tab !== "posts" || !loggedIn || blocked) return;
 
     let cancelled = false; // stops an old answer from replacing a newer one
     setLoading(true);
@@ -47,7 +55,7 @@ function Profile({ user, isMe = true, loggedIn = true }) {
       .finally(() => { if (!cancelled) setLoading(false); });
 
     return () => { cancelled = true; };
-  }, [tab, user.username, page, loggedIn]);
+  }, [tab, user.username, page, loggedIn, blocked]);
 
   // Loads the comments when the Comments tab is open.
   useEffect(() => {
@@ -70,6 +78,11 @@ function Profile({ user, isMe = true, loggedIn = true }) {
 
     return () => { cancelled = true; };
   }, [tab, user.username, cPage, canSeeComments]);
+
+  function handleBlockChange(value) {
+    setBlocked(value);
+    setPage(1); // after unblocking, the posts start again from page 1
+  }
 
   function goToPage(p) {
     setPage(p);
@@ -108,6 +121,10 @@ function Profile({ user, isMe = true, loggedIn = true }) {
           </div>
 
           {isMe && <Link to="/edit-profile" className="btn outline">Edit profile</Link>}
+          {canBlock && (
+            <BlockButton username={user.username} name={name}
+              blocked={blocked} onChange={handleBlockChange} />
+          )}
         </div>
 
         <p>{profile.bio || "No bio yet."}</p>
@@ -121,7 +138,7 @@ function Profile({ user, isMe = true, loggedIn = true }) {
       <div className="profile-card">
         <div className="tabs">
           <button className={tab === "posts" ? "active" : ""} onClick={() => setTab("posts")}>
-            Posts{loggedIn && data.total > 0 ? " (" + data.total + ")" : ""}
+            Posts{loggedIn && !blocked && data.total > 0 ? " (" + data.total + ")" : ""}
           </button>
           {canSeeComments && (
             <button className={tab === "comments" ? "active" : ""} onClick={() => setTab("comments")}>
@@ -136,7 +153,16 @@ function Profile({ user, isMe = true, loggedIn = true }) {
           </p>
         )}
 
-        {tab === "posts" && loggedIn && (
+        {/* You blocked this person: say so, and offer to undo it */}
+        {tab === "posts" && loggedIn && blocked && (
+          <div className="bk-note">
+            <p>You blocked {name}. Their posts and comments are hidden from you.</p>
+            <BlockButton username={user.username} name={name}
+              blocked={blocked} onChange={handleBlockChange} />
+          </div>
+        )}
+
+        {tab === "posts" && loggedIn && !blocked && (
           <div className="profile-posts">
             {error && <p className="error">{error}</p>}
             {loading && <p className="fd-empty">Loading...</p>}
