@@ -1,6 +1,6 @@
-# CSL Forum — API Contract (Phases 1 to 6)
+# CSL Forum — API Contract (Phases 1 to 7)
 
-> **Status 2026-12-20: Phase 6 (reports and blocking) is agreed on paper in sections 16 and 17 (round A1 done), NOT built yet.** Earlier note, 2026-12-19: Phase 5 is COMPLETE (backend and frontend, tested): media (section 14) and save/bookmark (section 15) are built and final. Polls, spoiler marking, hide posts, tags/flairs and generic link previews were dropped by group decision.** Earlier note, 2026-12-11: Phase 4 is complete (backend and frontend).** Earlier note, 2026-12-10: Phase 3 is complete and cycle-tested with the frontend. Phase 4 (sections 12 and 13: feed sorting, organization page, search) is agreed on paper (Round A1 done); nothing of it is built yet.** Earlier note, 2026-12-08 (night): round E (`GET /public/posts`, section 11) is written; the public may see the author's `displayName` and course code (decision 18).** Earlier note, 2026-12-08 (evening): round C3 is built and tested; round D (`DELETE /moderation/comments/:id`, section 10) is written, with the department wall decided as the POST's department (decision 17).** Earlier note, 2026-12-08: comment votes (C2) are built; round C3 adds `score`, `myVote`, `commentCount` to every post, real `score`/`myVote` to comments, and `previewComment` to every `PostSummary`.** Earlier note, 2026-12-05: post votes (`PUT` and `DELETE /posts/:id/vote`) are built (round C1); comment votes and the new post fields come in C2 and C3.** Earlier note, 2026-12-04: comments (B1 to B4) are built and tested; the pinned-comment endpoints were added to section 8 (rule 11) and are built in round B6.** Older note, 2026-12-02: sections 8–11 (Phase 3) were reviewed in Round A1 and are agreed on paper. NOTHING IS BUILT yet.** Items marked **[DEFAULT]** are proposals Ivan can still change; each one is confirmed in the round that builds it. Reviewed changes in A1: section 2 `DELETE /users/me` now says what happens to comments and votes; section 7 stray backtick removed; section 11 rate limit changed to per minute.
+> **Status 2027-01-01: Phase 6 is COMPLETE (backend and frontend, tested). Phase 7 (warnings, bans, admin dashboard: sections 18 and 19) is DRAFTED: the group decisions in decision 24 are agreed, everything else is marked [DEFAULT] and nothing is built yet.** Earlier note, 2026-12-28: Phase 6 (reports and blocking, sections 16 and 17) is BUILT and tested on the backend; the frontend test is still to do.** Earlier note, 2026-12-19: Phase 5 is COMPLETE (backend and frontend, tested): media (section 14) and save/bookmark (section 15) are built and final. Polls, spoiler marking, hide posts, tags/flairs and generic link previews were dropped by group decision.** Earlier note, 2026-12-11: Phase 4 is complete (backend and frontend).** Earlier note, 2026-12-10: Phase 3 is complete and cycle-tested with the frontend. Phase 4 (sections 12 and 13: feed sorting, organization page, search) is agreed on paper (Round A1 done); nothing of it is built yet.** Earlier note, 2026-12-08 (night): round E (`GET /public/posts`, section 11) is written; the public may see the author's `displayName` and course code (decision 18).** Earlier note, 2026-12-08 (evening): round C3 is built and tested; round D (`DELETE /moderation/comments/:id`, section 10) is written, with the department wall decided as the POST's department (decision 17).** Earlier note, 2026-12-08: comment votes (C2) are built; round C3 adds `score`, `myVote`, `commentCount` to every post, real `score`/`myVote` to comments, and `previewComment` to every `PostSummary`.** Earlier note, 2026-12-05: post votes (`PUT` and `DELETE /posts/:id/vote`) are built (round C1); comment votes and the new post fields come in C2 and C3.** Earlier note, 2026-12-04: comments (B1 to B4) are built and tested; the pinned-comment endpoints were added to section 8 (rule 11) and are built in round B6.** Older note, 2026-12-02: sections 8–11 (Phase 3) were reviewed in Round A1 and are agreed on paper. NOTHING IS BUILT yet.** Items marked **[DEFAULT]** are proposals Ivan can still change; each one is confirmed in the round that builds it. Reviewed changes in A1: section 2 `DELETE /users/me` now says what happens to comments and votes; section 7 stray backtick removed; section 11 rate limit changed to per minute.
 
 Shared agreement between **backend (server/)** and **frontend (client/)**.
 If an endpoint changes, update this file in the same pull request.
@@ -39,7 +39,7 @@ If an endpoint changes, update this file in the same pull request.
 | 401 | `UNAUTHENTICATED` | Not logged in / bad login credentials |
 | 403 | `FORBIDDEN` | Logged in but not allowed (e.g. not admin, not the author, wrong department) |
 | 403 | `EMAIL_NOT_VERIFIED` | Login blocked until the email is verified |
-| 403 | `ACCOUNT_BANNED` | Account is banned |
+| 403 | `ACCOUNT_BANNED` | Account is banned: write actions are refused (read-only mode, section 18). The error carries a `ban` object |
 | 403 | `SCHOOL_NOT_VERIFIED` | Posting, commenting and voting need a school-verified account |
 | 403 | `PROFILE_INCOMPLETE` | Posting needs a registered course in the profile |
 | 404 | `NOT_FOUND` | Thing doesn't exist (or you are not allowed to know it exists) |
@@ -992,6 +992,70 @@ Group decision (Ivan, 2026-12-20): blocking **hides the user from you AND stops 
 { "id": 205, "postId": 31, "parentId": null, "body": null, "deleted": false, "deletedBy": null, "blocked": true, "pinned": false, "author": null, "images": [], "score": 0, "myVote": null, "saved": false, "createdAt": "..." }
 ```
 
+## 18. Warnings and bans (Phase 7)
+
+Group decisions (Ivan, 2027-01-01): a ban makes the user **read-only**; **moderators warn and give temporary bans, only admins give permanent bans and unban**; a warning is **recorded and shown to the user** (no automatic ban); temporary bans last **1, 3, 7 or 30 days**. Everything else below is **[DEFAULT]**, to confirm in round A1.
+
+### Rules
+1. **Who can be sanctioned by whom.** An admin can warn or ban anyone except admins and themselves. A moderator (🧑‍⚖️) can warn or temporarily ban only users whose **registered course belongs to the moderator's department** (the same wall as everywhere else: a user of another department, or a user with no course, answers `404 Not found`). A moderator cannot sanction another moderator (`403 FORBIDDEN`: only admins can). Nobody can sanction themselves (`400`), and admins cannot be sanctioned (`400`).
+2. **A reason is required** for warnings and bans (the note on an unban is optional). Reason: 1 to 500 characters (`400 fields.reason`).
+3. **Warning.** Saved with the reason, who issued it and when. The warned user sees it in their account (`GET /warnings`) and can mark it as read. The server does **not** force the user to read it (the frontend shows a notice), and warnings never create a ban by themselves.
+4. **Ban.** `type: "temporary"` needs `days` (1, 3, 7 or 30; `400 fields.days` otherwise); `type: "permanent"` is admin only (`403 FORBIDDEN` for a moderator). A temporary ban ends by itself at `expiresAt`; nothing needs to run in the background. Only one ban can be active per user: a second ban answers `409 CONFLICT`, except that an admin may give a permanent ban to a user who has an active temporary ban (the temporary one is closed and marked lifted).
+5. **Unban** is admin only. It ends the active ban now (optional `note`), whether temporary or permanent. Unbanning a user with no active ban: `404`.
+6. **What an active ban does (read-only).** The user can still log in, read everything they could read, change their password and profile, delete their own posts and comments, remove their own votes, saves and blocks, mark warnings as read, log out and delete their account. They **cannot**: create or edit posts, create or edit comments, pin a comment, vote, save, report, block, or use moderator actions (a banned moderator is locked out of the moderation screens too). Those requests answer `403` with the existing code `ACCOUNT_BANNED` (already in the error table, now with extra detail):
+```json
+{ "error": { "code": "ACCOUNT_BANNED", "message": "Your account is banned until 2027-01-08.", "ban": { "type": "temporary", "reason": "Repeated spam", "expiresAt": "2027-01-08T09:00:00.000Z" } } }
+```
+(`expiresAt` is `null` for a permanent ban. The `ban` key sits inside `error`, next to `message`.) **Change from Phase 1:** `ACCOUNT_BANNED` used to mean "cannot log in". A banned user can now log in and `GET /auth/me` works (read-only mode), so the login 403 and the `/auth/me` 401 for banned accounts no longer happen for these bans. The `users.status` column is not used for bans; bans live in their own table.
+7. `GET /auth/me` gets two new fields: `ban` (`null`, or `{ type, reason, createdAt, expiresAt }` while a ban is active) and `unreadWarnings` (number).
+8. **History is kept.** Warnings and bans are never deleted; they stay after the user or the moderator's office is gone. The staff see them in the user's record below.
+9. Rate limit: 60 warnings and bans per hour per staff member (only successes count).
+
+### Endpoints
+- `POST /moderation/users/:username/warnings` 🧑‍⚖️ with `{ "reason": "Please stop posting off-topic ads." }` → `201` a **warning** (staff view below). `400`, `403`, `404`, `429`.
+- `POST /moderation/users/:username/bans` 🧑‍⚖️ with `{ "type": "temporary", "days": 7, "reason": "..." }` or `{ "type": "permanent", "reason": "..." }` → `201` a **ban** (staff view below). `400`, `403` (permanent as a moderator, or a moderator target), `404`, `409`, `429`.
+- `POST /moderation/users/:username/unban` 🛡️ with `{ "note": "Appeal accepted." }` (note optional) → `200` the ended ban. `404` if the user has no active ban.
+- `GET /moderation/users/:username` 🧑‍⚖️ (same wall as rule 1) → the user's moderation record:
+```json
+{
+  "user": { "id": 7, "username": "ana", "displayName": "Ana", "avatarUrl": null, "role": "student", "status": "active", "course": { "code": "BSCS", "name": "..." } },
+  "activeBan": null,
+  "warnings": [],
+  "bans": []
+}
+```
+`warnings` and `bans` are the full history, newest first (no paging).
+- `GET /warnings` 🔒 → `{ "items": [ { "id": 3, "reason": "...", "createdAt": "...", "readAt": null } ] }` (the caller's own warnings, newest first; the issuer is not shown to the user).
+- `PUT /warnings/:id/read` 🔒 → `200` `{ "read": true }`. Idempotent. `404` for a warning that is not yours. Works while banned.
+
+### Objects (staff view)
+- **Warning:** `{ "id": 3, "reason": "...", "createdAt": "...", "readAt": null, "issuedBy": { "id": 2, "username": "pres" } }`
+- **Ban:** `{ "id": 4, "type": "temporary", "status": "active", "reason": "...", "createdAt": "...", "expiresAt": "...", "issuedBy": { "id": 2, "username": "pres" }, "liftedAt": null, "liftedBy": null, "liftNote": null }`. `status` is `active`, `expired` (time ran out) or `lifted` (an admin ended it).
+
+---
+
+## 19. Admin dashboard (Phase 7)
+
+All endpoints here are 🛡️ (admin only) and **[DEFAULT]**. Lists are 20 per page (`?page=`), shaped `{ items, page, pageSize, total }`.
+
+- `GET /admin/stats` → counts for the dashboard cards:
+```json
+{
+  "users": { "total": 120, "students": 100, "teachers": 18, "admins": 2, "newLast7Days": 6, "banned": 1 },
+  "posts": { "pending": 4, "approved": 80, "rejected": 7, "newLast7Days": 12 },
+  "comments": { "total": 310, "newLast7Days": 40 },
+  "reports": { "open": 3 },
+  "sanctions": { "activeBans": 1, "warningsLast30Days": 5 }
+}
+```
+- `GET /admin/users?q=ana&role=student|teacher|admin&status=active|deleted&banned=true&page=1` → users with `id, username, displayName, email, role, status, emailVerified, schoolVerified, course, activeBan, warningCount, createdAt` (`q` searches username, display name and email; `400` on bad filter values). Warn, ban and unban use section 18.
+- `GET /admin/bans?page=1` → the banned-user list: users with an **active** ban, newest ban first: `{ "user": { id, username, displayName, avatarUrl }, "ban": { ... } }`.
+- `GET /admin/posts?status=pending|approved|rejected|all&q=&department=CS&page=1` → posts of every department (PostSummary + `department` + latest `review`); default `all`. Deciding pending posts is still `PATCH /moderation/posts/:id`.
+- `POST /admin/posts/:id/remove` with `{ "note": "Required reason" }` → removes a **published** post: it becomes `rejected` and a `post_reviews` row records who and why (same as a report `remove`; the author can fix and resubmit). `400` without a note, `404` unknown post, `409` if the post is not `approved`.
+- `GET /admin/comments?q=&department=CS&page=1` → live comments of approved posts, newest first (`post { id, title }`, author, `body`); deleting stays `DELETE /moderation/comments/:id` (admins pass every wall).
+- **Reports:** nothing new. The admin uses `GET /moderation/reports` and `PATCH /moderation/reports/:id` (an admin sees every department, optional `?department=`).
+- `GET /admin/history?type=post_review|report|comment_removal|warning|ban|unban&page=1` → one timeline of all moderation actions, newest first: `{ "type": "warning", "at": "...", "by": { id, username }, "target": { "user": {...} | "post": {id,title} | "comment": {id,postId} }, "detail": "reason or note" }`. Built by reading the existing tables (`post_reviews`, `reports`, `comments`, `user_warnings`, `user_bans`), so past actions from earlier phases appear too.
+
 ---
 
 ## Frontend pages this contract supports
@@ -1012,6 +1076,11 @@ Group decision (Ivan, 2026-12-20): blocking **hides the user from you AND stops 
 | Saved (posts and comments tabs) | `/saved` | `GET /saved/posts`, `GET /saved/comments`, save endpoints |
 | Moderation: reports | `/moderation/reports` | `GET /moderation/reports`, `PATCH /moderation/reports/:id` |
 | Blocked users (settings) | `/settings/blocked` | `GET /blocks`, `PUT` and `DELETE /users/:username/block` |
+| Moderation: user record (warn, ban) | `/moderation/users/:username` | `GET /moderation/users/:username`, `POST .../warnings`, `POST .../bans`, `POST .../unban` (admin) |
+| My warnings | `/settings/warnings` | `GET /warnings`, `PUT /warnings/:id/read` |
+| Admin: dashboard | `/admin` | `GET /admin/stats` |
+| Admin: users, banned users | `/admin/users`, `/admin/bans` | `GET /admin/users`, `GET /admin/bans` |
+| Admin: posts, comments, history | `/admin/posts`, `/admin/comments`, `/admin/history` | `GET /admin/posts`, `POST /admin/posts/:id/remove`, `GET /admin/comments`, `GET /admin/history` |
 | Guest preview (not logged in) | `/` when logged out | `GET /public/posts` |
 | Post detail | `/posts/:id` | `GET /posts/:id`, `GET` and `POST /posts/:postId/comments`, `PATCH` and `DELETE /comments/:id`, `PUT` and `DELETE /posts/:postId/pinned-comment`, votes, `DELETE /moderation/comments/:id` |
 | New / edit post | `/posts/new`, `/posts/:id/edit` | `POST /posts`, `PATCH /posts/:id`, `GET /organizations` |
@@ -1046,6 +1115,7 @@ Group decision (Ivan, 2026-12-20): blocking **hides the user from you AND stops 
 
 22. **Reports** (2026-12-20, group): posts and comments can be reported by school-verified users; the moderators of the post's department decide in a report queue (delete or dismiss). Warnings and bans stay in Phase 7 (section 16, defaults to confirm).
 23. **Blocking** (2026-12-20, group): a block hides the user from the blocker and also stops the blocked user from commenting, replying and voting toward the blocker (section 17, defaults to confirm).
+24. **Warnings and bans** (2027-01-01, group): a ban is read-only (the user can still log in and read); moderators warn and give temporary bans (1, 3, 7 or 30 days) only to users of their own department, admins give permanent bans and unban; a warning is recorded and shown to the user, with no automatic ban (section 18). The admin dashboard is section 19.
 
 ### Assumptions to confirm (CONFIRMED)
 
